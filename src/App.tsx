@@ -1,11 +1,10 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation, useNavigationType } from "react-router-dom";
-import { AuthProvider, ControlProvider, NewsProvider, SavedProvider } from "./lib/providers";
+import { ControlProvider, NewsProvider, SavedProvider } from "./lib/providers";
 import { BackToTop, MobileNav, PendingPill, SiteFooter, SiteHeader } from "./components";
 import { HomePage } from "./pages-home";
 import { LatestPage, SavedPage, SearchPage, SectionPage, StoryPage, TagPage } from "./pages-news";
 import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "./pages-info";
-import { AdminAdsPage, AdminPage, AdminScheduledPage, AdminTagsPage, AdminTeamPage, ControlPage, SubmitPage } from "./pages-admin";
 import { PartyResultsPage, ResultsPage, SeatsPage } from "./pages-results";
 
 function ScrollRestore() {
@@ -18,6 +17,9 @@ function ScrollRestore() {
     }
   }, [pathname, hash, navType]);
   return null;
+}
+function NewsroomMoved() {
+  return <div className="wrap max-w-[720px] pt-7 md:pt-10"><h1 className="text-4xl font-black uppercase">Newsroom tools have moved</h1><p className="mt-4 text-[17px] text-body">The old browser-only tools have been retired. Use the connected newsroom CMS for stories, staff accounts and adverts.</p><p className="mt-3 text-[15px] text-muted">Existing browser display settings remain in effect on this device, but can no longer be changed from this page.</p><a href="https://cms.180news.co.za/" className="mt-6 inline-flex h-12 items-center bg-brand px-6 font-extrabold text-white">Open the newsroom CMS</a></div>;
 }
 function Layout() {
   return (
@@ -36,13 +38,9 @@ function Layout() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/policy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
-          <Route path="/submit" element={<SubmitPage />} />
-          <Route path="/control" element={<ControlPage />} />
-          <Route path="/admin" element={<AdminPage />} />
-          <Route path="/admin/team" element={<AdminTeamPage />} />
-          <Route path="/admin/ads" element={<AdminAdsPage />} />
-          <Route path="/admin/scheduled" element={<AdminScheduledPage />} />
-          <Route path="/admin/tags" element={<AdminTagsPage />} />
+          <Route path="/submit" element={<NewsroomMoved />} />
+          <Route path="/control" element={<NewsroomMoved />} />
+          <Route path="/admin/*" element={<NewsroomMoved />} />
           <Route path="/tag/:tag" element={<TagPage />} />
           <Route path="/results" element={<ResultsPage />} />
           <Route path="/results/seats" element={<SeatsPage />} />
@@ -59,7 +57,6 @@ function Layout() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AuthProvider>
         <ControlProvider>
           <NewsProvider>
             <SavedProvider>
@@ -68,7 +65,6 @@ export default function App() {
             </SavedProvider>
           </NewsProvider>
         </ControlProvider>
-      </AuthProvider>
     </BrowserRouter>
   );
 }

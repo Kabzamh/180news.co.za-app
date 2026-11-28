@@ -1,16 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { FEEDS, SECTIONS, feedsForSection, isNewsItem, toNewsItem, dedupeCap, byPublished, titleKey, CMS, NEWSROOM_PUBLIC_API, CMS_FEED_ID, ORIGIN, SITE_NAME, SECTION_MAP, cmsNumericId, cmsStoryId, type FeedDef, type NewsItem } from "./data";
 
-/* ================= Control (local display settings / own articles) =================
+/* ================= Preserved browser-local display settings =================
    Adverts are intentionally absent here: the CMS at cms.180news.co.za is the
    only master controller for the ads master switch and every ad creative. */
 export type Settings = { hiddenSections: string[]; hiddenSources: string[]; crawlEnabled: boolean; crawlSpeed: "slow" | "normal" | "fast"; crawlMessage: string; refreshMinutes: number; showScheduled: boolean; email: string; phone: string; adPhone: string };
 export const DEFAULT_SETTINGS: Settings = { hiddenSections: [], hiddenSources: [], crawlEnabled: true, crawlSpeed: "normal", crawlMessage: "", refreshMinutes: 3, showScheduled: true, email: "newsroom@180news.co.za", phone: "+2781 659 6218", adPhone: "+2781 659 6218" };
 export const REFRESH_OPTIONS = [3, 5, 10, 15, 0];
 export const LIMITS = { titleMin: 8, titleMax: 140, summaryMax: 300, bodyMin: 80, bodyMax: 20000, authorMin: 2, authorMax: 60, messageMax: 140, imageBytes: 700000 };
-const MAX_ARTICLES = 50;
 const K_CONTROL = "180news:control:v1";
-const K_ARTICLES = "180news:articles:v1";
 const isSection = (id: string) => SECTIONS.some((s) => s.id === id);
 const trimTo = (v: unknown, max: number) => typeof v === "string" ? v.trim().slice(0, max) : "";
 const validEmail = (i: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(i);
@@ -49,206 +47,23 @@ export type CmsAd = {
   width?: number;
   height?: number;
 };
-const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
-export type OwnArticle = { id: string; title: string; summary: string; body: string; author: string; section: string; image?: string; links?: string[]; tags?: string[]; publishAt?: number; createdAt: number; updatedAt: number; hidden: boolean; pinned: boolean; headline: boolean };
-export function parseTags(input: string | string[]): string[] {
-  const joined = Array.isArray(input) ? input.filter((c) => typeof c === "string").join(",") : String(input ?? "");
-  const out: string[] = [];
-  for (const c of joined.split(/[,\n]/)) {
-    const d = c.replace(/[#/\\?%]/g, " ").replace(/\s+/g, " ").trim();
-    if (d && !out.some((h) => h.toLowerCase() === d.toLowerCase())) out.push(d);
-  }
-  return out.filter((c) => c.length <= 24).slice(0, 5);
-}
-function sanitiseArticles(raw: unknown): OwnArticle[] {
-  if (!Array.isArray(raw)) return [];
-  const seen = new Set<string>(); const out: OwnArticle[] = []; let pinnedSeen = false;
-  for (const d of raw) {
-    if (!d || typeof d !== "object") continue;
-    const h = d as Record<string, unknown>;
-    const id = typeof h.id === "string" && /^my-[a-z0-9]{6,24}$/.test(h.id) ? h.id : null;
-    const title = trimTo(h.title, LIMITS.titleMax), body = trimTo(h.body, LIMITS.bodyMax), author = trimTo(h.author, LIMITS.authorMax);
-    const section = typeof h.section === "string" ? h.section : "";
-    if (!id || !title || !body || !author || !isSection(section)) continue;
-    const image = typeof h.image === "string" && DATA_IMG.test(h.image) && h.image.length <= LIMITS.imageBytes ? h.image : undefined;
-    const links = Array.isArray(h.links) ? [...new Set(h.links.filter((y) => typeof y === "string" && /^https:\/\//.test(y as string)) as string[])].slice(0, 6) : [];
-    const tags = parseTags(Array.isArray(h.tags) ? h.tags as string[] : "");
-    const publishAt = typeof h.publishAt === "number" && Number.isFinite(h.publishAt) && h.publishAt > 0 ? h.publishAt : undefined;
-    const createdAt = typeof h.createdAt === "number" && h.createdAt > 0 ? Math.min(h.createdAt, Date.now()) : Date.now();
-    const art: OwnArticle = { id, title, summary: trimTo(h.summary, LIMITS.summaryMax), body, author, section, ...(image ? { image } : {}), ...(links.length ? { links } : {}), ...(tags.length ? { tags } : {}), ...(publishAt ? { publishAt } : {}), createdAt, updatedAt: typeof h.updatedAt === "number" && h.updatedAt > 0 ? h.updatedAt : createdAt, hidden: h.hidden === true, pinned: h.pinned === true, headline: h.headline !== false };
-    if (seen.has(art.id)) continue;
-    seen.add(art.id);
-    if (art.pinned) { if (pinnedSeen) art.pinned = false; pinnedSeen = true; }
-    out.push(art);
-  }
-  return out.slice(0, MAX_ARTICLES);
-}
 function readJson(key: string): unknown {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
 }
-export function ownToNews(a: OwnArticle): NewsItem {
-  const summary = a.summary || `${a.body.replace(/\s+/g, " ").slice(0, 200).trim()}${a.body.length > 200 ? "…" : ""}`;
-  return { id: a.id, title: a.title, link: `https://180news.co.za/story/${a.id}`, summary, ...(a.image ? { image: a.image } : {}), ...(a.links?.length ? { links: a.links } : {}), ...(a.tags?.length ? { tags: a.tags } : {}), author: a.author, published: a.publishAt ?? a.createdAt, feedId: "own", sourceId: SITE_NAME, section: a.section, body: a.body };
-}
-type ControlCtx = {
-  settings: Settings; articles: OwnArticle[]; liveAt: number; sections: { id: string; label: string }[];
-  update: (patch: Partial<Settings>) => void; resetSettings: () => void;
-  patchArticle: (id: string, patch: Partial<OwnArticle>) => void;
-  addArticle: (input: Omit<OwnArticle, "id" | "createdAt" | "updatedAt" | "hidden" | "pinned" | "headline"> & { publishAt?: number }, editId?: string) => { ok: boolean; id?: string; error?: string };
-  publishNow: (id: string) => void; removeArticle: (id: string) => void;
-  renameTag: (fromLower: string, to: string) => void; deleteTag: (fromLower: string) => void;
-};
+type ControlCtx = { settings: Settings; sections: { id: string; label: string }[] };
 const ControlContext = createContext<ControlCtx | null>(null);
 export function ControlProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<Settings>(() => sanitiseSettings(readJson(K_CONTROL)));
-  const [articles, setArticles] = useState<OwnArticle[]>(() => sanitiseArticles(readJson(K_ARTICLES)));
-  const [liveAt, setLiveAt] = useState(() => Date.now());
   useEffect(() => {
-    const future = articles.map((a) => a.publishAt ?? 0).filter((t) => t > liveAt);
-    if (!future.length) return;
-    const delay = Math.min(Math.max(0, Math.min(...future) - Date.now()) + 200, 2e9);
-    const t = window.setTimeout(() => setLiveAt(Date.now()), delay);
-    return () => window.clearTimeout(t);
-  }, [articles, liveAt]);
-  useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === K_CONTROL || e.key === null) setSettings(sanitiseSettings(readJson(K_CONTROL)));
-      if (e.key === K_ARTICLES || e.key === null) setArticles(sanitiseArticles(readJson(K_ARTICLES)));
-    };
+    const onStorage = (e: StorageEvent) => { if (e.key === K_CONTROL || e.key === null) setSettings(sanitiseSettings(readJson(K_CONTROL))); };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
-  const storeSettings = useCallback((next: Settings) => { setSettings(next); try { localStorage.setItem(K_CONTROL, JSON.stringify(next)); } catch { /* ignore */ } }, []);
-  const storeArticles = useCallback((next: OwnArticle[]): boolean => { try { localStorage.setItem(K_ARTICLES, JSON.stringify(next)); } catch { return false; } setArticles(next); return true; }, []);
-  const update = useCallback((patch: Partial<Settings>) => storeSettings(sanitiseSettings({ ...settings, ...patch })), [storeSettings, settings]);
-  const resetSettings = useCallback(() => storeSettings(DEFAULT_SETTINGS), [storeSettings]);
-  const patchArticle = useCallback((id: string, patch: Partial<OwnArticle>) => { storeArticles(articles.map((a) => a.id === id ? { ...a, ...patch } : patch.pinned ? { ...a, pinned: false } : a)); }, [articles, storeArticles]);
-  const addArticle = useCallback<ControlCtx["addArticle"]>((input, editId) => {
-    const now = Date.now();
-    const existing = editId ? articles.find((a) => a.id === editId) : undefined;
-    if (!existing && articles.length >= MAX_ARTICLES) return { ok: false, error: `You can keep up to ${MAX_ARTICLES} articles in this browser. Delete an older one first.` };
-    const id = existing ? existing.id : `my-${now.toString(36)}${Math.random().toString(36).slice(2, 6).padEnd(4, "0")}`;
-    let publishAt = input.publishAt; let createdAt = existing?.createdAt ?? now;
-    if (existing?.publishAt && input.publishAt === undefined) { if (existing.publishAt > now) createdAt = now; else publishAt = existing.publishAt; }
-    const candidate: OwnArticle = existing ? { ...existing, ...input, publishAt, createdAt, updatedAt: now } : { hidden: false, pinned: false, headline: true, ...input, id, createdAt: now, updatedAt: now };
-    const clean = sanitiseArticles([candidate]);
-    if (!clean.length) return { ok: false, error: "The article could not be saved. Check the headline, name and text." };
-    const saved = clean[0];
-    let next = existing ? articles.map((a) => a.id === id ? saved : a) : [saved, ...articles];
-    if (saved.pinned) next = next.map((a) => a.id !== id && a.pinned ? { ...a, pinned: false } : a);
-    return storeArticles(next) ? { ok: true, id } : { ok: false, error: "This browser’s storage is full. Remove the picture or delete an older article, then try again." };
-  }, [articles, storeArticles]);
-  const publishNow = useCallback((id: string) => { const now = Date.now(); storeArticles(articles.map((a) => a.id === id ? { ...a, publishAt: undefined, createdAt: now, updatedAt: now } : a)); }, [articles, storeArticles]);
-  const removeArticle = useCallback((id: string) => storeArticles(articles.filter((a) => a.id !== id)), [articles, storeArticles]);
-  const renameTag = useCallback((fromLower: string, to: string) => {
-    const from = fromLower.toLowerCase();
-    storeArticles(articles.map((a) => {
-      if (!a.tags?.some((t) => t.toLowerCase() === from)) return a;
-      const tags = parseTags(a.tags.flatMap((t) => t.toLowerCase() === from ? (to ? [to] : []) : [t]));
-      const copy = { ...a }; if (tags.length) copy.tags = tags; else delete copy.tags; return copy;
-    }));
-  }, [articles, storeArticles]);
-  const deleteTag = useCallback((fromLower: string) => renameTag(fromLower, ""), [renameTag]);
   const sections = useMemo(() => SECTIONS.filter((s) => !settings.hiddenSections.includes(s.id)), [settings.hiddenSections]);
-  const value = useMemo<ControlCtx>(() => ({ settings, articles, liveAt, sections, update, resetSettings, patchArticle, addArticle, publishNow, removeArticle, renameTag, deleteTag }), [settings, articles, liveAt, sections, update, resetSettings, patchArticle, addArticle, publishNow, removeArticle, renameTag, deleteTag]);
+  const value = useMemo(() => ({ settings, sections }), [settings, sections]);
   return <ControlContext.Provider value={value}>{children}</ControlContext.Provider>;
 }
 export function useControl(): ControlCtx { const c = useContext(ControlContext); if (!c) throw new Error("useControl must be used inside <ControlProvider>"); return c; }
-
-/* ================= Auth (browser-local newsroom accounts) ================= */
-const K_TEAM = "180news:team:v1";
-const K_ADMIN = "180news:admin:v1";
-const K_SESSION = "180news:admin-session";
-const K_TRIES = "180news:admin-tries";
-const LOCK_MS = 150000; const MAX_TRIES = 5;
-type TeamMember = { username: string; name: string; role: string; hash?: string; salt?: string };
-type OwnerAccount = { username: string; name: string; role: string; hash: string; salt: string; question: string; answerHash: string; answerSalt: string };
-const enc = new TextEncoder();
-async function hashWithSalt(value: string, salt: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-256", enc.encode(`${salt}:${value}`));
-  return btoa(String.fromCharCode(...new Uint8Array(buf)));
-}
-const newSalt = () => { const b = new Uint8Array(16); crypto.getRandomValues(b); return btoa(String.fromCharCode(...b)); };
-function readLocal(key: string): unknown { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; } }
-function sessionUser(): string | null { try { return sessionStorage.getItem(K_SESSION); } catch { return null; } }
-function readTries(): { count: number; at: number } { try { const v = sessionStorage.getItem(K_TRIES); return v ? JSON.parse(v) : { count: 0, at: 0 }; } catch { return { count: 0, at: 0 }; } }
-function writeTries(v: { count: number; at: number }) { try { sessionStorage.setItem(K_TRIES, JSON.stringify(v)); } catch { /* ignore */ } }
-type AuthCtx = {
-  status: "setup" | "signed-out" | "signed-in";
-  user: { username: string; name: string; role: string } | null;
-  account: OwnerAccount | null; team: TeamMember[];
-  setUpOwner: (i: { username: string; name: string; password: string; question: string; answer: string }) => Promise<{ ok: boolean; error?: string }>;
-  signIn: (u: string, p: string) => Promise<{ ok: boolean; error?: string; lockedFor?: number }>;
-  signOut: () => void;
-  addMember: (i: { username: string; name: string; password: string; role: string }) => Promise<{ ok: boolean; error?: string }>;
-  removeMember: (username: string) => void;
-  resetMemberPassword: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
-  changePassword: (current: string, next: string) => Promise<{ ok: boolean; error?: string }>;
-  resetEverything: () => void;
-};
-const AuthContext = createContext<AuthCtx | null>(null);
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [owner, setOwner] = useState<OwnerAccount | null>(() => readLocal(K_ADMIN) as OwnerAccount | null);
-  const [team, setTeam] = useState<TeamMember[]>(() => (readLocal(K_TEAM) as TeamMember[] | null) ?? []);
-  const [session, setSession] = useState<string | null>(() => sessionUser());
-  const status: AuthCtx["status"] = session && (session === owner?.username || team.some((m) => m.username === session)) ? "signed-in" : owner ? "signed-out" : "setup";
-  const storeTeam = useCallback((next: TeamMember[]): boolean => { try { localStorage.setItem(K_TEAM, JSON.stringify(next)); } catch { return false; } setTeam(next); return true; }, []);
-  const setUpOwner = useCallback<AuthCtx["setUpOwner"]>(async (input) => {
-    if (!crypto?.subtle) return { ok: false, error: "This browser cannot set up a sign-in. A secure context (HTTPS) is required." };
-    const salt = newSalt(); const hash = await hashWithSalt(input.password, salt);
-    const aSalt = newSalt(); const aHash = await hashWithSalt(input.answer.trim().toLowerCase(), aSalt);
-    const acct: OwnerAccount = { username: input.username.trim().toLowerCase(), name: input.name.trim(), role: "owner", hash, salt, question: input.question.trim(), answerHash: aHash, answerSalt: aSalt };
-    try { localStorage.setItem(K_ADMIN, JSON.stringify(acct)); } catch { return { ok: false, error: "This browser would not store the account. Private browsing windows often block this, or its storage is full." }; }
-    setOwner(acct);
-    storeTeam([{ username: acct.username, name: acct.name, role: "owner" }]);
-    try { sessionStorage.setItem(K_SESSION, acct.username); } catch { /* ignore */ }
-    setSession(acct.username);
-    return { ok: true };
-  }, [storeTeam]);
-  const signIn = useCallback<AuthCtx["signIn"]>(async (username, password) => {
-    const tries = readTries();
-    if (tries.count >= MAX_TRIES && Date.now() - tries.at < LOCK_MS) return { ok: false, error: "Too many tries. Wait a couple of minutes and try again.", lockedFor: Math.ceil((LOCK_MS - (Date.now() - tries.at)) / 1000) };
-    const name = username.trim().toLowerCase();
-    const ownerNow = tries.count >= MAX_TRIES ? null : (readLocal(K_ADMIN) as OwnerAccount | null);
-    const member = team.find((m) => m.username === name);
-    if (ownerNow && ownerNow.username === name) {
-      if (await hashWithSalt(password, ownerNow.salt ?? "") === ownerNow.hash) { writeTries({ count: 0, at: 0 }); try { sessionStorage.setItem(K_SESSION, ownerNow.username); } catch { /* ignore */ } setSession(ownerNow.username); setOwner(ownerNow); return { ok: true }; }
-    } else if (member?.hash && member.salt && await hashWithSalt(password, member.salt) === member.hash) {
-      writeTries({ count: 0, at: 0 }); try { sessionStorage.setItem(K_SESSION, member.username); } catch { /* ignore */ } setSession(member.username); return { ok: true };
-    }
-    const next = { count: tries.count + 1, at: Date.now() }; writeTries(next);
-    return { ok: false, error: next.count >= MAX_TRIES ? "Too many tries. Wait a couple of minutes and try again." : "That username and password do not match." };
-  }, [team]);
-  const signOut = useCallback(() => { try { sessionStorage.removeItem(K_SESSION); } catch { /* ignore */ } setSession(null); }, []);
-  const addMember = useCallback<AuthCtx["addMember"]>(async (input) => {
-    const name = input.username.trim().toLowerCase();
-    if (!/^[a-z0-9][a-z0-9._-]{2,29}$/.test(name)) return { ok: false, error: "Usernames use 3–30 letters, numbers, dots, dashes or underscores, starting with a letter or number." };
-    if (team.some((m) => m.username === name)) return { ok: false, error: "That username is already on the team." };
-    const salt = newSalt(); const hash = await hashWithSalt(input.password, salt);
-    return storeTeam([...team, { username: name, name: input.name.trim(), role: input.role, hash, salt }]) ? { ok: true } : { ok: false, error: "This browser would not store the account." };
-  }, [team, storeTeam]);
-  const removeMember = useCallback((username: string) => { storeTeam(team.filter((m) => m.username !== username || m.role === "owner")); }, [team, storeTeam]);
-  const resetMemberPassword = useCallback<AuthCtx["resetMemberPassword"]>(async (username, password) => {
-    const salt = newSalt(); const hash = await hashWithSalt(password, salt);
-    return storeTeam(team.map((m) => m.username === username ? { ...m, hash, salt } : m)) ? { ok: true } : { ok: false, error: "This browser would not store the account." };
-  }, [team, storeTeam]);
-  const changePassword = useCallback<AuthCtx["changePassword"]>(async (current, next) => {
-    const acct = readLocal(K_ADMIN) as OwnerAccount | null;
-    if (!acct) return { ok: false, error: "No account in this browser." };
-    if (await hashWithSalt(current, acct.salt ?? "") !== acct.hash) return { ok: false, error: "The current password is not right." };
-    const salt = newSalt(); const updated = { ...acct, salt, hash: await hashWithSalt(next, salt) };
-    try { localStorage.setItem(K_ADMIN, JSON.stringify(updated)); } catch { return { ok: false, error: "This browser would not store the account." }; }
-    setOwner(updated); return { ok: true };
-  }, []);
-  const resetEverything = useCallback(() => {
-    for (const k of [K_TEAM, K_ADMIN, K_SESSION, K_TRIES]) { try { localStorage.removeItem(k); sessionStorage.removeItem(k); } catch { /* ignore */ } }
-    setTeam([]); setOwner(null); setSession(null);
-  }, []);
-  const user = useMemo(() => session ? (owner?.username === session ? { username: owner.username, name: owner.name, role: "owner" } : team.find((m) => m.username === session) ?? null) : null, [session, owner, team]);
-  const value = useMemo<AuthCtx>(() => ({ status, user, account: owner, team, setUpOwner, signIn, signOut, addMember, removeMember, resetMemberPassword, changePassword, resetEverything }), [status, user, owner, team, setUpOwner, signIn, signOut, addMember, removeMember, resetMemberPassword, changePassword, resetEverything]);
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-export function useAuth(): AuthCtx { const c = useContext(AuthContext); if (!c) throw new Error("useAuth must be used inside <AuthProvider>"); return c; }
 
 /* ================= News ================= */
 export type FeedState = { items: NewsItem[]; origin: "live" | "relay" | "cache" | "snapshot" | "cms" | "none"; fetchedAt: number; error?: string };

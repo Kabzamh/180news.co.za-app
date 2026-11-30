@@ -1,6 +1,5 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://www.180news.co.za/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

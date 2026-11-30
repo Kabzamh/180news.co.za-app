@@ -40,7 +40,7 @@ function toReaderComments(raw: unknown): ReaderComment[] {
 }
 
 export async function fetchComments(cmsId: number): Promise<CommentsState> {
-  const res = await fetch(`${CMS_BASE}/api/public?resource=comments&id=${cmsId}`, { headers: { Accept: 'application/json' } })
+  const res = await fetch(`${CMS_BASE}?resource=comments&id=${cmsId}`, { headers: { Accept: 'application/json' } })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const data = (await res.json()) as Record<string, unknown>
   return {
@@ -54,7 +54,7 @@ export async function postComment(
   name: string,
   body: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const res = await fetch(`${CMS_BASE}/api/public?resource=comment`, {
+  const res = await fetch(`${CMS_BASE}?resource=comment`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({ id: cmsId, name, body }),

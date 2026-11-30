@@ -232,7 +232,7 @@ function ArticleComments({ item }: { item: NewsItem }) {
   const load = async (): Promise<{ open: boolean; comments: CmsComment[] }> => {
     const params = new URLSearchParams({ resource: "comments", key: item.id });
     if (cmsId !== null) params.set("id", String(cmsId));
-    const readEndpoint = cmsId !== null ? NEWSROOM_PUBLIC_API : `${CMS}/api/public`;
+    const readEndpoint = NEWSROOM_PUBLIC_API;
     const r = await fetch(`${readEndpoint}?${params.toString()}`, { headers: { Accept: "application/json" }, cache: "no-store" });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const j = await r.json();
@@ -270,7 +270,7 @@ function ArticleComments({ item }: { item: NewsItem }) {
         body: b.slice(0, 800),
         status: "pending",
       };
-      const r = await fetch(`${CMS}/api/public?resource=comment`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
+      const r = await fetch(`${NEWSROOM_PUBLIC_API}?resource=comment`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(payload) });
       const j = await r.json().catch(() => null) as Record<string, unknown> | null;
       if (!r.ok || (j && j.ok === false)) {
         const fields = j?.fields;

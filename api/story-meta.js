@@ -4,7 +4,10 @@
  * customised, professional card (headline, summary, picture — or the 180 News
  * logo card when no picture is available).
  */
-const CMS = 'https://cms.180news.co.za'
+// The CMS's /api/public is served by the Supabase newsroom-public edge
+// function. Point the server-side resolver at it directly so social preview
+// cards work without depending on the CMS's Vercel deployment.
+const CMS = 'https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-public'
 const SITE_NAME = '180news'
 const DEFAULT_TITLE = '180news — Live South African news headlines'
 const DEFAULT_DESCRIPTION = 'Live headlines from South African and international newsrooms, on one front page.'
@@ -54,14 +57,14 @@ async function resolveCard(id, origin) {
   const cmsId = /^cms-(\d+)$/.exec(id)
   if (cmsId) {
     try {
-      const raw = await cachedJson(`${CMS}/api/public?resource=article&id=${cmsId[1]}`)
+      const raw = await cachedJson(`${CMS}?resource=article&id=${cmsId[1]}`)
       if (raw && raw.headline) return cardFromCmsArticle(raw)
     } catch {
       /* fall through to the other resolvers */
     }
   }
   try {
-    const list = await cachedJson(`${CMS}/api/public?resource=articles`)
+    const list = await cachedJson(`${CMS}?resource=articles`)
     if (Array.isArray(list)) {
       const match = list.find((a) => a.slug === id || `cms-${a.id}` === id)
       if (match) return cardFromCmsArticle(match)

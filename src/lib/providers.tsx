@@ -333,7 +333,7 @@ async function fetchCmsJson(url: string): Promise<unknown> {
 export async function fetchPublishedCmsStory(id: number): Promise<NewsItem | null> {
   if (!Number.isSafeInteger(id) || id < 1) return null;
   try {
-    const raw = await fetchCmsJson(`${CMS}/api/public?resource=article&id=${id}`);
+    const raw = await fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=article&id=${id}`);
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     const item = cmsToItem(raw as Record<string, unknown>);
     return item && cmsNumericId(item.id) === id ? item : null;
@@ -348,7 +348,7 @@ function dedupeCms(list: NewsItem[]): NewsItem[] {
   return [...byKey.values()].sort(byPublished);
 }
 async function fetchCmsLive(): Promise<NewsItem[]> {
-  const payload = await fetchCmsJson(`${CMS}/api/public?resource=articles`);
+  const payload = await fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=articles`);
   let raws: Record<string, unknown>[] = [];
   if (Array.isArray(payload)) raws = payload as Record<string, unknown>[];
   else {
@@ -362,7 +362,7 @@ async function fetchCmsLive(): Promise<NewsItem[]> {
   let list = dedupeCms(raws.map(cmsToItem).filter((x): x is NewsItem => x !== null));
   const needBody = list.filter((c) => !c.body && cmsNumericId(c.id) !== null).slice(0, 12);
   if (needBody.length) {
-    const settled = await Promise.allSettled(needBody.map(async (c) => ({ id: c.id, data: await fetchCmsJson(`${CMS}/api/public?resource=article&id=${cmsNumericId(c.id)}`) })));
+    const settled = await Promise.allSettled(needBody.map(async (c) => ({ id: c.id, data: await fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=article&id=${cmsNumericId(c.id)}`) })));
     list = list.map((c) => {
       const hit = settled.find((s) => s.status === "fulfilled" && s.value.id === c.id);
       if (!hit || hit.status !== "fulfilled") return c;
@@ -374,10 +374,10 @@ async function fetchCmsLive(): Promise<NewsItem[]> {
 }
 async function fetchCmsAdsLive(): Promise<{ adsEnabled: boolean; cmsAds: CmsAd[] }> {
   const [configResult, adsResult] = await Promise.allSettled([
-    fetchCmsJson(`${CMS}/api/public?resource=config`),
-    fetchCmsJson(`${CMS}/api/public?resource=ads`),
+    fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=config`),
+    fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=ads`),
   ]);
-  const settingsResult = configResult.status === "rejected" ? await Promise.allSettled([fetchCmsJson(`${CMS}/api/public?resource=settings`)]) : null;
+  const settingsResult = configResult.status === "rejected" ? await Promise.allSettled([fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=settings`)]) : null;
   const configPayload = configResult.status === "fulfilled" ? configResult.value : settingsResult?.[0].status === "fulfilled" ? settingsResult[0].value : null;
   if (adsResult.status === "rejected" && configPayload === null) throw new Error("CMS adverts unavailable");
   const adsPayload = adsResult.status === "fulfilled" ? adsResult.value : configPayload;
@@ -397,7 +397,7 @@ function parseCmsCommentSettings(payload: unknown): CmsCommentSettings | null {
 async function fetchCmsCommentSettingsLive(): Promise<CmsCommentSettings> {
   for (const resource of ["config", "settings"]) {
     try {
-      const settings = parseCmsCommentSettings(await fetchCmsJson(`${CMS}/api/public?resource=${resource}`));
+      const settings = parseCmsCommentSettings(await fetchCmsJson(`${NEWSROOM_PUBLIC_API}?resource=${resource}`));
       if (settings) return settings;
     } catch { /* try the next public settings resource */ }
   }

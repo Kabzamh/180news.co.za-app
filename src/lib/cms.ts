@@ -7,7 +7,11 @@
  */
 import type { Article } from './news/parse'
 
-export const CMS_BASE = 'https://cms.180news.co.za'
+// The CMS's /api/public endpoint is served by the Supabase newsroom-public
+// edge function (the Vercel serverless function is a fallback). Pointing the
+// news app at the edge function directly avoids a dependency on the CMS's
+// Vercel deployment and works cross-origin with CORS enabled.
+export const CMS_BASE = 'https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-public'
 
 export const cmsStoryLink = (slug: string): string => `https://180news.co.za/story/${slug}`
 
@@ -129,7 +133,7 @@ async function enrichWithMedia(articles: Article[]): Promise<Article[]> {
   const details = await Promise.allSettled(
     needsMedia.map(async (article) => ({
       id: article.id,
-      data: (await fetchJson(`${CMS_BASE}/api/public?resource=article&id=${article.id.replace('cms-', '')}`)) as CmsListItem,
+      data: (await fetchJson(`${CMS_BASE}?resource=article&id=${article.id.replace('cms-', '')}`)) as CmsListItem,
     })),
   )
   return articles.map((article) => {
@@ -145,7 +149,7 @@ async function enrichWithMedia(articles: Article[]): Promise<Article[]> {
 
 export function loadCmsArticles(): Promise<Article[]> {
   if (cache && Date.now() - cache.at < TTL) return Promise.resolve(cache.articles)
-  inflight ??= fetchJson(`${CMS_BASE}/api/public?resource=articles`)
+  inflight ??= fetchJson(`${CMS_BASE}?resource=articles`)
     .then((data) => {
       if (!Array.isArray(data)) throw new Error('Unexpected CMS response')
       const mapped = data.map(mapCmsArticle).filter((a): a is Article => a !== null)

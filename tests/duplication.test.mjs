@@ -9,8 +9,8 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
 const BASE = process.argv[2] ?? 'https://nbjz4r.vercel.app'
-const CMS_ARTICLES = '**/api/public?resource=articles'
-const CMS_DETAIL = '**/api/public?resource=article&id=*'
+const CMS_ARTICLES = '**/functions/v1/newsroom-public?resource=articles'
+const CMS_DETAIL = '**/functions/v1/newsroom-public?resource=article&id=*'
 
 const PAST = [
   { id: 2, slug: 'former-deputy-president-phumzile-mlambo-ngcuka-dies', headline: 'Former Deputy President Phumzile Mlambo-Ngcuka dies at 71', summary: 'The family announces her passing.', section: 'south-africa', sectionLabel: 'South Africa', tags: [], image: null, mediaTypes: [], author: 'Newsroom', placement: 'headline', publishedAt: '2026-11-21T02:22:08.245+00:00' },

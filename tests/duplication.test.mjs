@@ -80,17 +80,17 @@ const run = Promise.all([
     await withPage({ list: [...PAST, NEW] }, async (page) => {
       await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(4000)
-      await eachStoryAppearsOnce(page, ['cms-2', 'cms-5', 'cms-999'], 'home')
+      await eachStoryAppearsOnce(page, ['my-cms0000002', 'my-cms0000005', 'my-cms0000999'], 'home')
     })
   }),
   test('a newly published article appears exactly once on Latest and its section', async () => {
     await withPage({ list: [...PAST, NEW] }, async (page) => {
       await page.goto(`${BASE}/latest`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(4000)
-      await eachStoryAppearsOnce(page, ['cms-999', 'cms-2'], 'latest')
+      await eachStoryAppearsOnce(page, ['my-cms0000999', 'my-cms0000002'], 'latest')
       await page.goto(`${BASE}/section/south-africa`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(4000)
-      await eachStoryAppearsOnce(page, ['cms-999', 'cms-5'], 'section')
+      await eachStoryAppearsOnce(page, ['my-cms0000999', 'my-cms0000005'], 'section')
     })
   }),
   test('a republished story (same slug, new CMS id) appears only once — as the newest version', async () => {
@@ -98,8 +98,8 @@ const run = Promise.all([
       await page.goto(`${BASE}/latest`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(4000)
       const hrefs = await storyHrefs(page)
-      const oldCount = countOf(hrefs, 'cms-5')
-      const newCount = countOf(hrefs, 'cms-105')
+      const oldCount = countOf(hrefs, 'my-cms0000005')
+      const newCount = countOf(hrefs, 'my-cms0000105')
       assert.equal(newCount + oldCount, 1, `re-published story should appear once (old: ${oldCount}, new: ${newCount})`)
       assert.equal(newCount, 1, 'the newest version should be the one shown')
     })
@@ -108,13 +108,13 @@ const run = Promise.all([
     await withPage({ list: [...PAST] }, async (page) => {
       await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(3000)
-      assert.equal(countOf(await storyHrefs(page), 'cms-999'), 0, 'story must not exist before publication')
+      assert.equal(countOf(await storyHrefs(page), 'my-cms0000999'), 0, 'story must not exist before publication')
       // the CMS publishes the story; the app re-checks every minute
       await page.route(CMS_ARTICLES, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([...PAST, NEW]) }),
       )
       await page.waitForTimeout(68000)
-      await eachStoryAppearsOnce(page, ['cms-999'], 'home after poll')
+      await eachStoryAppearsOnce(page, ['my-cms0000999'], 'home after poll')
     })
   }),
   test('all CMS stories from the live newsroom appear exactly once on the live front page', async () => {

@@ -124,7 +124,7 @@ const run = Promise.all([
     try {
       await page.goto(`${BASE}/`, { waitUntil: 'load', timeout: 60000 })
       await page.waitForTimeout(12000)
-      const live = await (await fetch('https://cms.180news.co.za/api/public?resource=articles')).json()
+      const live = await (await fetch('https://javkaoplhtexqslyphqe.supabase.co/functions/v1/newsroom-public?resource=articles')).json()
       await eachStoryAppearsOnce(page, live.map((a) => `cms-${a.id}`), 'live home')
     } finally {
       await browser.close()

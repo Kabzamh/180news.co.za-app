@@ -582,9 +582,9 @@ export function NewsProvider({ children }: { children: React.ReactNode }) {
           if (!byId.has(item.id) && !seenTitles.has(key)) { byId.set(item.id, item); seenTitles.add(key); all.push(item); }
         }
       }
-      bySection[sec.id] = items.sort(byPublished);
+      bySection[sec.id] = items.sort((a, b) => (a.feedId === 'cms' ? 0 : 1) - (b.feedId === 'cms' ? 0 : 1) || byPublished(a, b));
     }
-    all.sort(byPublished); headlines.sort(byPublished);
+    all.sort((a, b) => (a.feedId === 'cms' ? 0 : 1) - (b.feedId === 'cms' ? 0 : 1) || byPublished(a, b)); headlines.sort(byPublished);
     return { bySection, byId, all, featured, headlines };
   }, [feeds, cmsArticles, hiddenSections, hiddenSources]);
   const feedsWithCms = useMemo<Record<string, FeedState>>(() => ({

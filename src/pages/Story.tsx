@@ -293,7 +293,7 @@ export default function Story() {
   const sourceLabel = sourceName(item.sourceId)
   const section = SECTION_BY_ID[item.section]
   const isOwn = !!item.body
-  const isCms = item.id.startsWith('cms-')
+  const isCms = item.id.startsWith('cms-') || item.id.startsWith('my-cms')
 
   return (
     <div className="pt-6 md:pt-9">
@@ -443,7 +443,7 @@ export default function Story() {
             </div>
           )}
 
-          {isCms && /^cms-\d+$/.test(item.id) && <StoryComments cmsId={Number(item.id.slice(4))} />}
+          {isCms && /^my-cms\d+$/.test(item.id) && <StoryComments cmsId={Number(item.id.slice(7))} />}
 
           {source && (
             <p className="mt-4 border-t border-line pt-4 text-sm text-muted">

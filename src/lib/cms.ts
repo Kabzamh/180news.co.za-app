@@ -6,6 +6,7 @@
  * page, in sections, in search and on story pages alongside newsroom feeds.
  */
 import type { Article } from './news/parse'
+import { cmsStoryId } from './data'
 
 // The CMS's /api/public endpoint is served by the Supabase newsroom-public
 // edge function (the Vercel serverless function is a fallback). Pointing the
@@ -93,11 +94,11 @@ function mapCmsMedia(raw: CmsMedia[], articleId: string): Article['media'] | und
 
 export function mapCmsArticle(raw: CmsListItem): Article | null {
   if (typeof raw.id !== 'number' || !isText(raw.headline) || !isText(raw.section)) return null
-  const slug = isText(raw.slug) ? raw.slug : `cms-${raw.id}`
+  const slug = isText(raw.slug) ? raw.slug : cmsStoryId(raw.id)
   const image = raw.image && typeof raw.image === 'object' ? (raw.image as CmsImage) : null
   const imageUrl = image && isText(image.url) && /^https:\/\//.test(image.url) ? image.url : undefined
   return {
-    id: `cms-${raw.id}`,
+    id: cmsStoryId(raw.id),
     title: raw.headline,
     link: cmsStoryLink(slug),
     summary: isText(raw.summary) ? raw.summary : '',
@@ -128,19 +129,19 @@ async function fetchJson(url: string): Promise<unknown> {
 /** The list endpoint omits media URLs, so stories that carry video/audio or an
  * unplaced picture are enriched with their detail response. */
 async function enrichWithMedia(articles: Article[]): Promise<Article[]> {
-  const needsMedia = articles.filter((a) => !a.body && !a.media && /^cms-/.test(a.id)).slice(0, 12)
+  const needsMedia = articles.filter((a) => !a.body && !a.media && /^my-cms/.test(a.id)).slice(0, 12)
   if (!needsMedia.length) return articles
   const details = await Promise.allSettled(
     needsMedia.map(async (article) => ({
       id: article.id,
-      data: (await fetchJson(`${CMS_BASE}?resource=article&id=${article.id.replace('cms-', '')}`)) as CmsListItem,
+      data: (await fetchJson(`${CMS_BASE}?resource=article&id=${article.id.replace('my-cms', '')}`)) as CmsListItem,
     })),
   )
   return articles.map((article) => {
     const result = details.find((d) => d.status === 'fulfilled' && d.value.id === article.id)
     if (!result || result.status !== 'fulfilled') return article
     const raw = result.value.data
-    const media = Array.isArray(raw.media) ? mapCmsMedia(raw.media as CmsMedia[], article.id.replace('cms-', '')) : undefined
+    const media = Array.isArray(raw.media) ? mapCmsMedia(raw.media as CmsMedia[], article.id.replace('my-cms', '')) : undefined
     const body = isText(raw.body) ? raw.body : undefined
     if (!media && !body) return article
     return { ...article, ...(media ? { media } : {}), ...(body ? { body } : {}) }

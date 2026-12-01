@@ -54,7 +54,7 @@ function cardFromCmsArticle(raw) {
 
 async function resolveCard(id, origin) {
   // CMS stories are shared both as /story/cms-<id> and /story/<slug>
-  const cmsId = /^cms-(\d+)$/.exec(id)
+  const cmsId = /^(?:cms-|my-cms)(\d+)$/.exec(id)
   if (cmsId) {
     try {
       const raw = await cachedJson(`${CMS}?resource=article&id=${cmsId[1]}`)
@@ -66,7 +66,7 @@ async function resolveCard(id, origin) {
   try {
     const list = await cachedJson(`${CMS}?resource=articles`)
     if (Array.isArray(list)) {
-      const match = list.find((a) => a.slug === id || `cms-${a.id}` === id)
+      const match = list.find((a) => a.slug === id || `cms-${a.id}` === id || `my-cms${String(a.id).padStart(7, '0')}` === id)
       if (match) return cardFromCmsArticle(match)
     }
   } catch {

@@ -306,7 +306,7 @@ function ArticleComments({ item }: { item: NewsItem }) {
             <div><label htmlFor="comment-body" className="sr-only">Your comment</label><textarea id="comment-body" value={body} onChange={(e) => setBody(e.target.value)} placeholder="Write your comment" maxLength={800} rows={3} className={`${inputCls} resize-y`} /></div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <button type="submit" disabled={sending} className="inline-flex h-12 cursor-pointer items-center gap-2 bg-brand px-6 text-[15px] font-extrabold text-white hover:bg-brand-strong disabled:cursor-progress disabled:opacity-70">{sending ? "Sending to CMS…" : "Send for CMS approval"}</button>
+            <button type="submit" disabled={sending} className="inline-flex h-12 cursor-pointer items-center gap-2 bg-brand px-6 text-[15px] font-extrabold text-white hover:bg-brand-strong disabled:cursor-progress disabled:opacity-70">{sending ? "Sending to CMS…" : "Send comment for approval"}</button>
             <p className="text-[12.5px] text-muted">{cmsCommentSettings.hold ? "The CMS newsroom approves or declines every comment before it appears." : "Comments are moderated in the CMS and may be declined or removed."}</p>
           </div>
           {notice && <p role={notice.tone === "error" ? "alert" : "status"} className={`text-[14px] font-bold ${notice.tone === "error" ? "text-brand" : "text-[#0b5a2e]"}`}>{notice.text}</p>}

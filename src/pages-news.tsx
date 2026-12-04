@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Bookmark, ChevronRight, ExternalLink, Play, Search, Trash2, X } from "lucide-react";
 import { fetchPublishedCmsStory, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
-import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, type NewsItem } from "./lib/data";
+import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, stripHtml, type NewsItem } from "./lib/data";
 import { AdSlot, FeedsDown, GridSkeleton, IecSummary, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
 
 const LATEST_PAGE = 30;
@@ -559,7 +559,7 @@ export function SearchPage() {
     const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (!terms.length) return [];
     return all.filter((i) => {
-      const hay = `${i.title} ${i.summary} ${sourceName(i.sourceId)} ${i.author ?? ""} ${i.category ?? ""} ${(i.tags ?? []).join(" ")}`.toLowerCase();
+      const hay = `${i.title} ${i.summary} ${i.body ? stripHtml(i.body) : ""} ${sourceName(i.sourceId)} ${i.author ?? ""} ${i.category ?? ""} ${(i.tags ?? []).join(" ")}`.toLowerCase();
       return terms.every((t) => hay.includes(t));
     });
   }, [all, query]);

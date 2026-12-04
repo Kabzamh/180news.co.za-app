@@ -367,11 +367,26 @@ export default function Story() {
 
           {isOwn ? (
             <>
-              <div className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body">
-                {(item.body ?? '').split(/\n\s*\n/).map((paragraph, index) => (
-                  <p key={index}>{paragraph}</p>
-                ))}
-              </div>
+              {(() => {
+                const body = item.body ?? '';
+                const isHtml = /<[a-z][\s\S]*>/i.test(body);
+                if (isHtml) {
+                  return (
+                    <div
+                      className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body"
+                      dangerouslySetInnerHTML={{ __html: body }}
+                    />
+                  );
+                }
+                const paras = body.split(/\n\s*\n/).filter(Boolean);
+                return (
+                  <div className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body">
+                    {paras.map((paragraph, index) => (
+                      <p key={index}>{paragraph}</p>
+                    ))}
+                  </div>
+                );
+              })()}
               {item.links && item.links.length > 0 && <LinkEmbeds links={item.links} />}
               {ownRecord && (
                 <div className="mt-6 max-w-[64ch] rounded-sm bg-wash px-4 py-3 text-[14px] text-body">

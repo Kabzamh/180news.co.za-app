@@ -470,7 +470,30 @@ export function StoryPage() {
           {item.media && <MediaBlock item={item} position="before" />}
           {hasBody ? (
             <>
-              <div className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body">{(item.body ?? "").split(/\n\s*\n/).map((p, i) => <p key={i}>{p}</p>)}</div>
+              {(() => {
+                const body = item.body ?? "";
+                let normalized = body;
+                if (/&lt;[a-z]/i.test(body)) {
+                  const tmp = document.createElement("div");
+                  tmp.innerHTML = body;
+                  normalized = tmp.innerHTML;
+                }
+                const isHtml = /<[a-z][\s\S]*>/i.test(normalized);
+                if (isHtml) {
+                  return (
+                    <div
+                      className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body"
+                      dangerouslySetInnerHTML={{ __html: normalized }}
+                    />
+                  );
+                }
+                const paras = normalized.split(/\n\s*\n/).filter(Boolean);
+                return (
+                  <div className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body">
+                    {paras.map((p, i) => <p key={i}>{p}</p>)}
+                  </div>
+                );
+              })()}
               {item.links && item.links.length > 0 && <LinkEmbeds links={item.links} />}
               {item.media && <MediaBlock item={item} position="after" />}
             </>

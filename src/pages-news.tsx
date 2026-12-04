@@ -217,7 +217,7 @@ function parseComments(raw: unknown): CmsComment[] {
 }
 // Public comment submission has not yet been connected to Supabase. Approved
 // comments can still be read, but do not offer a form that cannot deliver.
-const COMMENT_SUBMISSION_CONNECTED = false;
+const COMMENT_SUBMISSION_CONNECTED = true;
 function ArticleComments({ item }: { item: NewsItem }) {
   const { now, cmsCommentsByArticleId, cmsCommentSettings, cmsStatus } = useNews();
   const cmsId = isCmsItem(item) ? cmsNumericId(item.id) : null;

@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-
 import { ArrowUp, Bookmark, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Home, Moon, Pause, Play, RefreshCw, Search, Sun } from "lucide-react";
 import { useControl, useNews, useSaved } from "./lib/providers";
 import { useRand, useWeatherCity, useLotto, useIec, randText, type RandRates } from "./lib/extras";
-import { CITIES, SOURCES, fullDate, relTime, dayShort, timeOrDate, dateTimeSAST, sourceName, storyPath, telHref, weatherFor, fmtNum, type NewsItem } from "./lib/data";
+import { CITIES, SOURCES, fullDate, relTime, dayShort, timeOrDate, dateTimeSAST, sourceName, storyPath, telHref, weatherFor, fmtNum, byPublished, type NewsItem } from "./lib/data";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
@@ -106,7 +106,7 @@ function Crawl() {
   const [paused, setPaused] = useState(false);
   const { settings } = useControl();
   const message = settings.crawlMessage.trim();
-  const items = all.slice(0, 12);
+  const items = [...all].sort(byPublished).slice(0, 12);
   if (!settings.crawlEnabled || (items.length === 0 && !message)) return null;
   const total = items.reduce((s, m) => s + estWidth(m.title), message ? estWidth(message) : 0);
   const duration = Math.max(12, Math.round(total / CRAWL_SPEEDS[settings.crawlSpeed]));

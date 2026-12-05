@@ -31,7 +31,9 @@ export function AdSlot({ id, at, className = '' }: { id: AdPlacementId; at: stri
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : (
-            image
+            <button type="button" className="block cursor-pointer border-0 bg-transparent p-0" onClick={onClick}>
+              {image}
+            </button>
           )}
         </div>
       ) : (
@@ -90,7 +92,9 @@ export function HeaderAd({ className = '' }: { className?: string }) {
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : (
-            image
+            <button type="button" className="block cursor-pointer border-0 bg-transparent p-0" onClick={onClick}>
+              {image}
+            </button>
           )
         ) : (
           <div className="on-dark dot-band relative flex min-h-11 flex-col justify-center px-2 py-1.5 text-white md:min-h-[60px] md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4 md:gap-y-1 md:px-3.5 md:py-2">
@@ -146,9 +150,9 @@ export function TopBanner({ at }: { at: 'abovemenu' | 'verytop' }) {
               <span className="sr-only">(opens in a new tab)</span>
             </a>
           ) : (
-            <div className="mx-auto" style={style}>
+            <button type="button" className="mx-auto block cursor-pointer border-0 bg-transparent p-0" style={style} onClick={onClick}>
               {image}
-            </div>
+            </button>
           )
         ) : (
           <a

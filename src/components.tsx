@@ -4,7 +4,7 @@ import { ArrowUp, Bookmark, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, 
 import { useControl, useNews, useSaved, trackCmsEvent } from "./lib/providers";
 import { useRand, useWeatherCity, useLotto, useIec, randText, type RandRates } from "./lib/extras";
 import { CITIES, SOURCES, fullDate, relTime, dayShort, timeOrDate, dateTimeSAST, sourceName, storyPath, telHref, weatherFor, fmtNum, byPublished, cmsNumericId, type NewsItem } from "./lib/data";
-import { Subscribe } from "./Subscribe";
+import { Subscribe } from "./components/Subscribe";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (

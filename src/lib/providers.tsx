@@ -358,6 +358,25 @@ export function trackCmsView(numericId: number | null): void {
   } catch { /* tracking must never break story rendering */ }
 }
 
+/** Generic fire-and-forget event tracker for ad impressions, ad clicks,
+ * page visits, and user clicks. Calls the newsroom-public edge function
+ * with the appropriate resource so all events sync to the CMS dashboard.
+ * @param kind  Event type: 'ad_impression' | 'ad_click' | 'page' | 'click'
+ * @param path  Page path or ad slot identifier (e.g. '/story/123', 'home-top')
+ * @param articleId  Optional CMS article ID for article-scoped events
+ */
+export function trackCmsEvent(kind: string, path: string, articleId?: number | null): void {
+  if (!kind || !path) return;
+  try {
+    const params = new URLSearchParams({ resource: kind, path });
+    if (articleId != null && Number.isSafeInteger(articleId) && articleId > 0) {
+      params.set('id', String(articleId));
+    }
+    const url = NEWSROOM_PUBLIC_API + "?" + params.toString();
+    fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, cache: 'no-store' }).catch(() => {});
+  } catch { /* tracking must never break the app */ }
+}
+
 function dedupeCms(list: NewsItem[]): NewsItem[] {
   const byKey = new Map<string, NewsItem>();
   for (const a of list) { const prev = byKey.get(a.id); if (!prev || (a.body && !prev.body) || (a.published ?? 0) > (prev.published ?? 0)) byKey.set(a.id, prev && a.body ? { ...prev, ...a } : a); }

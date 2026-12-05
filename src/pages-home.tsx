@@ -1,8 +1,8 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, type ReactNode } from "react";
 import { useHomepageLayout, type HomeSectionId } from "./lib/homepageLayout";
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
-import { useNews, usePageTitle } from "./lib/providers";
+import { trackCmsEvent, useNews, usePageTitle } from "./lib/providers";
 import { SECTION_MAP, interleave, relTime, sourceName, timeHM, dateTimeSAST, type NewsItem } from "./lib/data";
 import { AdSlot, FeedsDown, HomeSkeleton, IecSummary, LeadCard, LottoResults, RandWatch, RowCard, SectionHead, StoryCard, TextCard } from "./components";
 
@@ -103,6 +103,9 @@ function SplitBlock({ id, block }: { id: string; block: Block }) {
 }
 export function HomePage() {
   usePageTitle();
+  useEffect(() => {
+    trackCmsEvent('page', '/');
+  }, []);
   const { ready, all, bySection, featured, headlines, status } = useNews();
   const layout = useHomepageLayout();
   const home = useMemo(() => composeHome(bySection, all, headlines, layout, featured), [bySection, all, headlines, layout, featured]);

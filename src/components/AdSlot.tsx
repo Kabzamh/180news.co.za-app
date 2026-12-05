@@ -1,11 +1,24 @@
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom'
 import { Phone } from 'lucide-react'
 import { useControl, telHref, type AdPlacementId } from '../lib/control'
+import { trackCmsEvent } from '../lib/providers'
 
 export function AdSlot({ id, at, className = '' }: { id: AdPlacementId; at: string; className?: string }) {
   const { ads, settings } = useControl()
   const ad = ads[id]
+  const seen = useRef(false)
+
+  useEffect(() => {
+    if (!settings.adsOn || !ad.enabled || ad.position !== at || seen.current) return
+    seen.current = true
+    trackCmsEvent('ad_impression', at)
+  }, [settings.adsOn, ad.enabled, ad.position, at])
+
   if (!settings.adsOn || !ad.enabled || ad.position !== at) return null
+  const onClick = () => {
+    trackCmsEvent('ad_click', at)
+  }
   const image = ad.image && <img src={ad.image} alt={ad.name || 'Advertisement'} className="mx-auto block max-h-[280px] w-auto max-w-full" />
   return (
     <aside aria-label="Advertisement" className={className}>
@@ -13,7 +26,7 @@ export function AdSlot({ id, at, className = '' }: { id: AdPlacementId; at: stri
       {image ? (
         <div className="bg-wash">
           {ad.url ? (
-            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block">
+            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block" onClick={onClick}>
               {image}
               <span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -51,7 +64,18 @@ export function AdSlot({ id, at, className = '' }: { id: AdPlacementId; at: stri
 export function HeaderAd({ className = '' }: { className?: string }) {
   const { ads, settings } = useControl()
   const ad = ads.header
+  const seen = useRef(false)
+
+  useEffect(() => {
+    if (!settings.adsOn || !ad.enabled || seen.current) return
+    seen.current = true
+    trackCmsEvent('ad_impression', 'header')
+  }, [settings.adsOn, ad.enabled])
+
   if (!settings.adsOn || !ad.enabled) return null
+  const onClick = () => {
+    trackCmsEvent('ad_click', 'header')
+  }
   const image = ad.image && (
     <img src={ad.image} alt={ad.name || 'Advertisement'} className="block max-h-[44px] w-auto max-w-full md:max-h-[60px]" />
   )
@@ -61,7 +85,7 @@ export function HeaderAd({ className = '' }: { className?: string }) {
         <p className="mb-1 text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-muted md:text-[11px]">Advertisement</p>
         {image ? (
           ad.url ? (
-            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block">
+            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block" onClick={onClick}>
               {image}
               <span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -76,6 +100,7 @@ export function HeaderAd({ className = '' }: { className?: string }) {
             <a
               href={telHref(settings.adPhone)}
               className="text-[13.5px] font-extrabold leading-tight tabular-nums text-white underline decoration-white/60 underline-offset-2 max-md:after:absolute max-md:after:inset-0 max-md:after:content-[''] md:inline-flex md:h-11 md:shrink-0 md:items-center md:gap-2 md:whitespace-nowrap md:bg-white md:px-3 md:text-[14.5px] md:text-navy-deep md:no-underline md:hover:bg-navy-tint"
+              onClick={onClick}
             >
               <Phone size={16} strokeWidth={2.5} className="hidden md:block" aria-hidden="true" />
               <span className="sr-only">Call </span>
@@ -91,7 +116,18 @@ export function HeaderAd({ className = '' }: { className?: string }) {
 export function TopBanner({ at }: { at: 'abovemenu' | 'verytop' }) {
   const { ads, settings } = useControl()
   const ad = ads.banner
+  const seen = useRef(false)
+
+  useEffect(() => {
+    if (!settings.adsOn || !ad.enabled || ad.position !== at || seen.current) return
+    seen.current = true
+    trackCmsEvent('ad_impression', 'banner-' + at)
+  }, [settings.adsOn, ad.enabled, ad.position, at])
+
   if (!settings.adsOn || !ad.enabled || ad.position !== at) return null
+  const onClick = () => {
+    trackCmsEvent('ad_click', 'banner-' + at)
+  }
   const style =
     ad.w && ad.h
       ? { width: `min(100%, ${Math.round(Math.min(ad.w, (90 * ad.w) / ad.h))}px)`, aspectRatio: `${ad.w} / ${ad.h}` }
@@ -105,7 +141,7 @@ export function TopBanner({ at }: { at: 'abovemenu' | 'verytop' }) {
         <p className="mb-1 text-center text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-muted md:text-[11px]">Advertisement</p>
         {image ? (
           ad.url ? (
-            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className={`mx-auto block ${style ? '' : 'w-fit max-w-full'}`} style={style}>
+            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className={`mx-auto block ${style ? '' : 'w-fit max-w-full'}`} style={style} onClick={onClick}>
               {image}
               <span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -118,6 +154,7 @@ export function TopBanner({ at }: { at: 'abovemenu' | 'verytop' }) {
           <a
             href={telHref(settings.adPhone)}
             className="group dot-band mx-auto flex min-h-14 w-full max-w-[728px] flex-col items-center justify-center gap-x-6 gap-y-1 px-4 py-2 text-center text-white sm:min-h-[90px] sm:flex-row sm:justify-between sm:px-6 sm:text-left"
+            onClick={onClick}
           >
             <span className="min-w-0">
               <span className="block text-[17px] font-black uppercase leading-none tracking-[0.01em] sm:text-[27px] sm:tracking-[-0.01em]">Your advert here</span>

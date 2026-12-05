@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Bookmark, ChevronRight, ExternalLink, Play, Search, Trash2, X } from "lucide-react";
-import { fetchPublishedCmsStory, trackCmsView, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
+import { fetchPublishedCmsStory, trackCmsEvent, trackCmsView, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
 import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, stripHtml, type NewsItem } from "./lib/data";
 import { AdSlot, FeedsDown, GridSkeleton, IecSummary, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
 
 const LATEST_PAGE = 30;
 export function LatestPage() {
   usePageTitle("Latest");
+  useEffect(() => {
+    trackCmsEvent('page', '/latest');
+  }, []);
   const { ready, all, now } = useNews();
   const [count, setCount] = useState(LATEST_PAGE);
   const groups = useMemo(() => {
@@ -50,6 +53,9 @@ export function SectionPage() {
   const { slug = "" } = useParams();
   const section = SECTION_MAP[slug];
   usePageTitle(section?.label);
+  useEffect(() => {
+    trackCmsEvent('page', '/section/' + slug);
+  }, [slug]);
   const { ready, bySection, all } = useNews();
   const { settings } = useControl();
   const [sourceFilter, setSourceFilter] = useState("all");
@@ -389,6 +395,9 @@ export function StoryPage() {
   const { saved } = useSaved();
   const liveItem = byId.get(id);
   const numericCmsId = cmsNumericId(id);
+  useEffect(() => {
+    trackCmsEvent('page', '/story/' + id);
+  }, [id]);
   const [lookup, setLookup] = useState<{ id: string; pending: boolean; item: NewsItem | null }>({ id: "", pending: false, item: null });
   useEffect(() => {
     if (numericCmsId === null || liveItem) {
@@ -558,6 +567,9 @@ export function SearchPage() {
   const raw = params.get("q") ?? "";
   const query = raw.trim();
   usePageTitle(query ? `Search: ${query}` : "Search");
+  useEffect(() => {
+    trackCmsEvent('page', '/search' + (query ? '?q=' + encodeURIComponent(query) : ''));
+  }, [query]);
   const { all, ready } = useNews();
   const { sections } = useControl();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -596,6 +608,9 @@ export function SearchPage() {
 }
 export function SavedPage() {
   usePageTitle("Saved");
+  useEffect(() => {
+    trackCmsEvent('page', '/saved');
+  }, []);
   const { saved, remove } = useSaved();
   const { byId } = useNews();
   return (
@@ -637,6 +652,9 @@ export function TagPage() {
   const { tag = "" } = useParams();
   const wanted = decodeURIComponent(tag).toLowerCase();
   usePageTitle(`Tag: ${wanted}`);
+  useEffect(() => {
+    trackCmsEvent('page', '/tag/' + encodeURIComponent(wanted));
+  }, [wanted]);
   const { ready, all } = useNews();
   const matches = all.filter((i) => i.tags?.some((t) => t.toLowerCase() === wanted) || i.category?.toLowerCase() === wanted);
   const label = wanted.trim() || "Tag";

@@ -354,7 +354,7 @@ export function trackCmsView(numericId: number | null): void {
   if (numericId == null || !Number.isSafeInteger(numericId) || numericId < 1) return;
   try {
     const url = NEWSROOM_PUBLIC_API + "?resource=view&id=" + numericId;
-    fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' }).catch(() => {});
+    fetch(url, { method: 'POST', headers: { Accept: 'application/json' }, cache: 'no-store' }).catch(() => {});
   } catch { /* tracking must never break story rendering */ }
 }
 

@@ -4,6 +4,7 @@ import { ArrowUp, Bookmark, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, 
 import { useControl, useNews, useSaved, trackCmsEvent } from "./lib/providers";
 import { useRand, useWeatherCity, useLotto, useIec, randText, type RandRates } from "./lib/extras";
 import { CITIES, SOURCES, fullDate, relTime, dayShort, timeOrDate, dateTimeSAST, sourceName, storyPath, telHref, weatherFor, fmtNum, byPublished, cmsNumericId, type NewsItem } from "./lib/data";
+import { Subscribe } from "./Subscribe";
 
 export function Logo({ className = "" }: { className?: string }) {
   return (
@@ -290,6 +291,22 @@ export function SiteFooter() {
   const linkCls = "inline-flex min-h-9 items-center text-[15px] text-white/85 hover:text-white hover:underline";
   return (
     <footer className="on-dark mt-16 bg-navy-deep pb-[calc(82px+env(safe-area-inset-bottom))] text-white md:pb-0">
+      <div className="border-b border-white/20">
+        <div className="wrap py-10">
+          <div className="grid gap-8 md:grid-cols-[1fr_minmax(340px,420px)] md:items-center">
+            <div>
+              <h2 className="text-2xl font-black uppercase tracking-tight">Get the news that matters</h2>
+              <p className="mt-2 max-w-md text-[15px] leading-relaxed text-white/85">
+                Subscribe to 180news updates. Pick the sections you care about and choose how often you hear from us — daily digest or weekly roundup.
+              </p>
+              <p className="mt-3 text-[13px] text-white/60">Free, no spam, unsubscribe anytime.</p>
+            </div>
+            <div className="rounded-xl border border-white/20 bg-white/5 p-4">
+              <Subscribe />
+            </div>
+          </div>
+        </div>
+      </div>
       <div className="wrap grid gap-10 py-12 md:grid-cols-12">
         <div className="md:col-span-4">
           <Link to="/" aria-label="180news — home" className="inline-block bg-white px-4 py-3"><Logo className="h-16 w-auto" /></Link>
@@ -338,6 +355,7 @@ export function SiteFooter() {
           <h2 className="text-sm font-black uppercase tracking-[0.06em]">About 180news</h2>
           <ul className="mt-3">
             <li><Link to="/about" className={linkCls}>About &amp; feed status</Link></li>
+            <li><Link to="/subscribe" className={linkCls}>Subscribe to updates</Link></li>
             <li><Link to="/policy" className={linkCls}>Privacy Policy</Link></li>
             <li><Link to="/terms" className={linkCls}>Terms &amp; Conditions</Link></li>
           </ul>

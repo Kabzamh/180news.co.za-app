@@ -4,7 +4,7 @@ import { ControlProvider, NewsProvider, SavedProvider } from "./lib/providers";
 import { BackToTop, MobileNav, PendingPill, SiteFooter, SiteHeader } from "./components";
 import { HomePage } from "./pages-home";
 import { LatestPage, SavedPage, SearchPage, SectionPage, StoryPage, TagPage } from "./pages-news";
-import { AboutPage, NotFoundPage, PrivacyPage, TermsPage } from "./pages-info";
+import { AboutPage, NotFoundPage, PrivacyPage, SubscribePage, TermsPage } from "./pages-info";
 import { PartyResultsPage, ResultsPage, SeatsPage } from "./pages-results";
 
 function ScrollRestore() {
@@ -36,6 +36,7 @@ function Layout() {
           <Route path="/search" element={<SearchPage />} />
           <Route path="/saved" element={<SavedPage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/subscribe" element={<SubscribePage />} />
           <Route path="/policy" element={<PrivacyPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/submit" element={<NewsroomMoved />} />

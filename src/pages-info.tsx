@@ -3,6 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useControl, useNews, usePageTitle } from "./lib/providers";
 import { CMS, CMS_FEED_ID, FEEDS, SECTION_MAP, SOURCES, timeOrDate } from "./lib/data";
 import { PageHead } from "./components";
+import { Subscribe } from "./Subscribe";
 
 export function AboutPage() {
   usePageTitle("About & feed status");
@@ -125,6 +126,35 @@ function LegalPage({ kind, title, intro, sections }: { kind: "policy" | "terms";
 }
 export function PrivacyPage() { usePageTitle("Privacy Policy"); return <LegalPage kind="policy" title="Privacy Policy" intro="180news is a news front page, not a data business. This page sets out exactly what the app stores on your device and what it asks of third parties." sections={PRIVACY} />; }
 export function TermsPage() { usePageTitle("Terms & Conditions"); return <LegalPage kind="terms" title="Terms & Conditions" intro="The ground rules for using 180news: what the app shows, what belongs to publishers, and what you may do with it." sections={TERMS} />; }
+export function SubscribePage() {
+  usePageTitle("Subscribe");
+  return (
+    <div className="wrap max-w-[720px] pt-7 md:pt-10">
+      <header className="relative border-t border-line pt-4 before:absolute before:-top-px before:left-0 before:h-1.5 before:w-24 before:bg-brand before:content-['']">
+        <p className="text-sm font-black uppercase tracking-[0.08em] text-brand">180news · Subscriptions</p>
+        <h1 className="mt-1 text-4xl font-black uppercase leading-none tracking-[-0.02em] md:text-5xl">Subscribe to updates</h1>
+        <p className="mt-3 max-w-[68ch] text-[17px] leading-relaxed text-body">
+          Get the news that matters delivered to your inbox. Choose the sections you care about and how often you want to hear from us.
+        </p>
+      </header>
+      <section aria-labelledby="subscribe-form" className="mt-10">
+        <h2 id="subscribe-form" className="text-2xl font-extrabold tracking-tight">Create your subscription</h2>
+        <div className="mt-5 rounded-xl border border-line bg-wash p-5">
+          <Subscribe />
+        </div>
+      </section>
+      <section aria-labelledby="subscribe-how" className="mt-10">
+        <h2 id="subscribe-how" className="text-2xl font-extrabold tracking-tight">How it works</h2>
+        <ul className="mt-3 max-w-[68ch] list-disc space-y-2 pl-5 text-[16px] leading-relaxed text-body">
+          <li>Pick the news sections you want to follow — or choose none for all headlines.</li>
+          <li>Select a daily digest or a weekly roundup.</li>
+          <li>Enter your email and you're set. We'll send a confirmation link.</li>
+          <li>Free, no spam, unsubscribe anytime with a single click.</li>
+        </ul>
+      </section>
+    </div>
+  );
+}
 export function NotFoundPage() {
   usePageTitle("Page not found");
   const { sections } = useControl();

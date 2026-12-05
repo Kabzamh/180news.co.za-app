@@ -344,6 +344,20 @@ export async function fetchPublishedCmsStory(id: number): Promise<NewsItem | nul
     return null;
   }
 }
+
+
+/** Fire-and-forget view tracker for CMS stories read on the news app.
+ * Calls the same newsroom-public edge function the CMS uses
+ * (resource=view&id=<numericId>) so reads from both apps sync to the
+ * CMS dashboard and analytics. */
+export function trackCmsView(numericId: number | null): void {
+  if (numericId == null || !Number.isSafeInteger(numericId) || numericId < 1) return;
+  try {
+    const url = f"{NEWSROOM_PUBLIC_API}?resource=view&id={numericId}";
+    fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' }).catch(() => {});
+  } catch { /* tracking must never break story rendering */ }
+}
+
 function dedupeCms(list: NewsItem[]): NewsItem[] {
   const byKey = new Map<string, NewsItem>();
   for (const a of list) { const prev = byKey.get(a.id); if (!prev || (a.body && !prev.body) || (a.published ?? 0) > (prev.published ?? 0)) byKey.set(a.id, prev && a.body ? { ...prev, ...a } : a); }

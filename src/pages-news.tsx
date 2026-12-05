@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Bookmark, ChevronRight, ExternalLink, Play, Search, Trash2, X } from "lucide-react";
-import { fetchPublishedCmsStory, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
+import { fetchPublishedCmsStory, trackCmsView, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
 import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, stripHtml, type NewsItem } from "./lib/data";
 import { AdSlot, FeedsDown, GridSkeleton, IecSummary, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
 
@@ -413,6 +413,13 @@ export function StoryPage() {
   const item = liveItem ?? (numericCmsId !== null && lookup.id === id ? lookup.item : null) ?? (savedItem && !isCmsItem(savedItem) ? savedItem : undefined);
   const verifyingCms = numericCmsId !== null && !liveItem && (lookup.id !== id || lookup.pending);
   const exists = !!item;
+
+  // Track public read so both apps sync to the CMS dashboard
+  useEffect(() => {
+    if (item && numericCmsId !== null) {
+      trackCmsView(numericCmsId);
+    }
+  }, [item, numericCmsId]);
   usePageTitle(item?.title);
   const relatedSame = item ? (bySection[item.section] ?? []).filter((x) => x.id !== item.id).slice(0, 6) : [];
   const picks = useMemo(() => {

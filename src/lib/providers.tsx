@@ -353,7 +353,7 @@ export async function fetchPublishedCmsStory(id: number): Promise<NewsItem | nul
 export function trackCmsView(numericId: number | null): void {
   if (numericId == null || !Number.isSafeInteger(numericId) || numericId < 1) return;
   try {
-    const url = f"{NEWSROOM_PUBLIC_API}?resource=view&id={numericId}";
+    const url = NEWSROOM_PUBLIC_API + "?resource=viewconst url = f"{NEWSROOM_PUBLIC_API}?resource=view&id={numericId}";id=" + numericId;
     fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' }).catch(() => {});
   } catch { /* tracking must never break story rendering */ }
 }

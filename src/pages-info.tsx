@@ -3,7 +3,7 @@ import { RefreshCw } from "lucide-react";
 import { useControl, useNews, usePageTitle } from "./lib/providers";
 import { CMS, CMS_FEED_ID, FEEDS, SECTION_MAP, SOURCES, timeOrDate } from "./lib/data";
 import { PageHead } from "./components";
-import { Subscribe } from "./Subscribe";
+import { Subscribe } from "./components/Subscribe";
 
 export function AboutPage() {
   usePageTitle("About & feed status");

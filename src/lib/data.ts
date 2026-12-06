@@ -17,6 +17,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "tech", label: "Tech" },
   { id: "life", label: "Life" },
   { id: "opinion", label: "Opinions" },
+  { id: "vacancies", label: "Vacancies" },
 ];
 export const SECTION_MAP: Record<string, SectionDef> = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
 
@@ -36,6 +37,7 @@ export const SOURCES: Record<string, SourceDef> = {
   techcentral: { id: "techcentral", name: "TechCentral", home: "https://techcentral.co.za" },
   itweb: { id: "itweb", name: "ITWeb", home: "https://www.itweb.co.za" },
   sanews: { id: "sanews", name: "SAnews", home: "https://www.sanews.gov.za" },
+  govposts: { id: "govposts", name: "GovPosts", home: "https://govposts.co.za" },
 };
 export function sourceName(id: string): string {
   return id === SITE_NAME ? "180news" : (SOURCES[id]?.name ?? "Source");
@@ -79,6 +81,7 @@ export const FEEDS: FeedDef[] = [
   { id: "dm-opinion", ...DM, section: "opinion", ttlSeconds: 900, url: "https://www.dailymaverick.co.za/dmrss/?section=opinionistas" },
   { id: "citizen-opinion", sourceId: "citizen", section: "opinion", ttlSeconds: 900, url: "https://www.citizen.co.za/news/opinion/feed/" },
   { id: "iol-opinion", ...IOL, section: "opinion", ttlSeconds: 900, url: "https://iol.co.za/rss/iol/opinion/" },
+  { id: "govposts-vacancies", sourceId: "govposts", section: "vacancies", ttlSeconds: 600, url: "https://govposts.co.za/feeds/jobs.xml" },
 ];
 export const feedsForSection = (section: string) => FEEDS.filter((f) => f.section === section);
 

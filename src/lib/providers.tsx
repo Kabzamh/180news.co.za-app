@@ -669,3 +669,90 @@ export function usePageTitle(title?: string) {
   useEffect(() => { document.title = title ? `${title} | 180news` : "180news — Live South African news headlines"; }, [title]);
 }
 
+/** Sets Open Graph and Twitter Card meta tags for social sharing.
+ *  Called on story pages so that when a link is shared, the article's
+ *  title, description and image appear instead of the homepage defaults. */
+export function useSocialMeta(item?: {
+  title?: string;
+  summary?: string;
+  image?: string;
+  imageCaption?: string;
+  id?: string;
+}) {
+  useEffect(() => {
+    if (!item || !item.title) return;
+
+    const abs = (u?: string): string | undefined => {
+      if (!u) return undefined;
+      if (/^https?:\/\//i.test(u)) return u;
+      if (u.startsWith("//")) return "https:" + u;
+      if (u.startsWith("/")) return ORIGIN + u;
+      return u;
+    };
+
+    const url = ORIGIN + "/story/" + (item.id || "");
+    const title = item.title;
+    const description = (item.summary || title).slice(0, 300);
+    const image = abs(item.image);
+
+    const setMeta = (prop: string, content: string | undefined, attr: "property" | "name") => {
+      if (content == null || content === "") return;
+      let el = document.querySelector(`meta[${attr}="${prop}"]`);
+      if (!el) {
+        el = document.createElement("meta");
+        el.setAttribute(attr, prop);
+        document.head.appendChild(el);
+      }
+      el.setAttribute("content", content);
+    };
+
+    setMeta("og:title", title, "property");
+    setMeta("og:description", description, "property");
+    setMeta("og:url", url, "property");
+    setMeta("og:type", "article", "property");
+    setMeta("og:image", image, "property");
+    if (image) {
+      setMeta("og:image:secure_url", image, "property");
+      setMeta("og:image:type", "image/jpeg", "property");
+      setMeta("og:image:width", "1200", "property");
+      setMeta("og:image:height", "630", "property");
+      setMeta("og:image:alt", title, "property");
+    }
+
+    setMeta("twitter:card", "summary_large_image", "name");
+    setMeta("twitter:title", title, "name");
+    setMeta("twitter:description", description, "name");
+    setMeta("twitter:image", image, "name");
+
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement("link");
+      link.setAttribute("rel", "canonical");
+      document.head.appendChild(link);
+    }
+    link.setAttribute("href", url);
+
+    const existing = document.querySelector('script[type="application/ld+json"][data-social-meta]');
+    if (existing) existing.remove();
+    const jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "NewsArticle",
+      "headline": title,
+      "description": description,
+      "image": image ? [image] : [],
+      "url": url,
+      "datePublished": new Date().toISOString(),
+      "publisher": { "@type": "NewsMediaOrganization", "name": "180news" }
+    };
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.setAttribute("data-social-meta", "true");
+    script.textContent = JSON.stringify(jsonLd);
+    document.head.appendChild(script);
+
+    return () => {
+      document.querySelector('script[type="application/ld+json"][data-social-meta]')?.remove();
+    };
+  }, [item]);
+}
+

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { Bookmark, ChevronRight, ExternalLink, Play, Search, Trash2, X } from "lucide-react";
-import { fetchPublishedCmsStory, trackCmsEvent, trackCmsView, useControl, useNews, usePageTitle, useSaved } from "./lib/providers";
+import { fetchPublishedCmsStory, trackCmsEvent, trackCmsView, useControl, useNews, usePageTitle, useSaved, useSocialMeta } from "./lib/providers";
 import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, stripHtml, type NewsItem } from "./lib/data";
 import { AdSlot, FeedsDown, GridSkeleton, IecSummary, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
 
@@ -430,6 +430,7 @@ export function StoryPage() {
     }
   }, [item, numericCmsId]);
   usePageTitle(item?.title);
+  useSocialMeta(item ? { title: item.title, summary: item.summary, image: item.image, imageCaption: item.imageCaption, id: id } : undefined);
   const relatedSame = item ? (bySection[item.section] ?? []).filter((x) => x.id !== item.id).slice(0, 6) : [];
   const picks = useMemo(() => {
     const seen = new Set([item?.id ?? id]);

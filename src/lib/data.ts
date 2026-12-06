@@ -35,6 +35,7 @@ export const SOURCES: Record<string, SourceDef> = {
   africanews: { id: "africanews", name: "Africanews", home: "https://www.africanews.com" },
   techcentral: { id: "techcentral", name: "TechCentral", home: "https://techcentral.co.za" },
   itweb: { id: "itweb", name: "ITWeb", home: "https://www.itweb.co.za" },
+  sanews: { id: "sanews", name: "SAnews", home: "https://www.sanews.gov.za" },
 };
 export function sourceName(id: string): string {
   return id === SITE_NAME ? "180news" : (SOURCES[id]?.name ?? "Source");
@@ -52,6 +53,7 @@ export const FEEDS: FeedDef[] = [
   { id: "citizen-sa", sourceId: "citizen", section: "south-africa", url: "https://www.citizen.co.za/news/south-africa/feed/" },
   { id: "sabc-sa", ...SABC, section: "south-africa", url: "https://www.sabcnews.com/sabcnews/category/south-africa/feed/" },
   { id: "groundup", sourceId: "groundup", section: "south-africa", url: "https://groundup.org.za/sitenews/rss/" },
+  { id: "sanews", sourceId: "sanews", section: "south-africa", ttlSeconds: 300, url: "https://www.sanews.gov.za/south-africa-news-stories.xml" },
   { id: "dm-politics", ...DM, section: "politics", url: "https://www.dailymaverick.co.za/dmrss/?section=politics" },
   { id: "citizen-politics", sourceId: "citizen", section: "politics", url: "https://www.citizen.co.za/news/south-africa/politics/feed/" },
   { id: "sabc-politics", ...SABC, section: "politics", url: "https://www.sabcnews.com/sabcnews/category/politics/feed/" },

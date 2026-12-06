@@ -5,7 +5,6 @@ import { BackToTop, MobileNav, PendingPill, SiteFooter, SiteHeader } from "./com
 import { HomePage } from "./pages-home";
 import { LatestPage, SavedPage, SearchPage, SectionPage, StoryPage, TagPage } from "./pages-news";
 import { AboutPage, NotFoundPage, PrivacyPage, SubscribePage, TermsPage } from "./pages-info";
-import { PartyResultsPage, ResultsPage, SeatsPage } from "./pages-results";
 
 function ScrollRestore() {
   const { pathname, hash } = useLocation();
@@ -43,9 +42,6 @@ function Layout() {
           <Route path="/control" element={<NewsroomMoved />} />
           <Route path="/admin/*" element={<NewsroomMoved />} />
           <Route path="/tag/:tag" element={<TagPage />} />
-          <Route path="/results" element={<ResultsPage />} />
-          <Route path="/results/seats" element={<SeatsPage />} />
-          <Route path="/results/party" element={<PartyResultsPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </main>

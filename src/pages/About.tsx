@@ -52,8 +52,6 @@ export default function About() {
               : 'Feeds are checked when 180news opens and whenever you press the refresh control in the top bar.'}
           </li>
           <li>
-            Election results come from the IEC’s results system{settings.refreshMinutes > 0 ? ' and are re-checked on the same schedule' : ' and are checked when you open them'}
-            . If the IEC cannot be reached, the last figures stay on screen and say so.
           </li>
           <li>When new headlines arrive while you are reading, a “new stories” button appears instead of the page moving under you.</li>
           <li>If a publisher’s feed cannot be reached, we keep showing the last copy we have and label it below — nothing is made up to fill a gap.</li>

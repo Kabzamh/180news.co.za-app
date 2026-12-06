@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { trackCmsEvent, useNews, usePageTitle } from "./lib/providers";
 import { SECTION_MAP, interleave, relTime, sourceName, timeHM, dateTimeSAST, type NewsItem } from "./lib/data";
-import { AdSlot, FeedsDown, HomeSkeleton, IecSummary, LeadCard, LottoResults, RandWatch, RowCard, SectionHead, StoryCard, TextCard } from "./components";
+import { AdSlot, FeedsDown, HomeSkeleton, LeadCard, LottoResults, RandWatch, RowCard, SectionHead, StoryCard, TextCard } from "./components";
 
 type Block = { feature: NewsItem[]; rest: NewsItem[] };
 const LEAD_SOURCES = ["south-africa", "politics", "business"];
@@ -123,7 +123,6 @@ export function HomePage() {
             <SectionHead id="home-elections" title="Elections update" to="/section/elections" moreLabel="See all">
               {status.kind === "live" && <span className="mr-auto hidden items-center gap-2 text-[12.5px] font-extrabold uppercase tracking-[0.06em] text-brand sm:inline-flex"><span className="live-dot size-2 rounded-full bg-brand [--pulse-color:var(--color-brand)]" aria-hidden="true" />Live</span>}
             </SectionHead>
-            <IecSummary className="mb-7" />
             <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-12">
               <div className="lg:col-span-5"><StoryCard item={elections.feature[0]} size="lg" summary /></div>
               <ul className="grid gap-x-8 border-t border-brand/20 sm:grid-cols-2 lg:col-span-7">

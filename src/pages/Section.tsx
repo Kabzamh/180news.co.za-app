@@ -7,7 +7,6 @@ import { SOURCES, feedsForSection, SECTION_BY_ID } from '../lib/feeds'
 import { LeadStory, StoryCard, StoryRow } from '../components/StoryCard'
 import { RandWatch } from '../components/Widgets'
 import { GridSkeleton, EmptyFeeds } from '../components/Chrome'
-import { ResultsBrief } from '../components/ResultsBrief'
 
 const PAGE = 12
 
@@ -50,7 +49,6 @@ export default function Section() {
         )}
       </header>
 
-      {slug === 'elections' && <ResultsBrief className="mt-5" />}
 
       {activeSources.length > 1 && (
         <div role="group" aria-label="Filter by newsroom" className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">

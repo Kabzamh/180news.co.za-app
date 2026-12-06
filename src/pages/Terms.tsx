@@ -101,7 +101,7 @@ const SECTIONS: { id: string; title: string; body: { type: 'p' | 'list'; text?: 
     body: [
       {
         type: 'p',
-        text: '180news is provided “as is”. Feeds, the IEC, weather and currency services can be slow, wrong or unreachable, and the app will say when it is showing saved copies rather than live data. To the extent the law allows, 180news is not liable for decisions you take on the strength of what appears here, for content on publishers’ own websites, or for any loss of the articles, adverts or settings you keep in your own browser.',
+        text: '180news is provided “as is”. Feeds, weather and currency services can be slow, wrong or unreachable, and the app will say when it is showing saved copies rather than live data. To the extent the law allows, 180news is not liable for decisions you take on the strength of what appears here, for content on publishers’ own websites, or for any loss of the articles, adverts or settings you keep in your own browser.',
       },
     ],
   },

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowUp, Bookmark, ChevronRight, Clock, Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Home, Moon, Pause, Play, RefreshCw, Search, Sun } from "lucide-react";
 import { useControl, useNews, useSaved, trackCmsEvent } from "./lib/providers";
-import { useRand, useWeatherCity, useLotto, useIec, randText, type RandRates } from "./lib/extras";
+import { useRand, useWeatherCity, useLotto, randText, type RandRates } from "./lib/extras";
 import { CITIES, SOURCES, fullDate, relTime, dayShort, timeOrDate, dateTimeSAST, sourceName, storyPath, telHref, weatherFor, fmtNum, byPublished, cmsNumericId, type NewsItem } from "./lib/data";
 import { Subscribe } from "./components/Subscribe";
 
@@ -243,7 +243,6 @@ function SectionNav() {
               {sections.map((s) => (
                 <React.Fragment key={s.id}>
                   <li><NavLink to={`/section/${s.id}`} className={cls}>{s.label}</NavLink></li>
-                  {s.id === "elections" && <li><NavLink to="/results" className={cls}>IEC results</NavLink></li>}
                 </React.Fragment>
               ))}
             </ul>
@@ -568,63 +567,6 @@ export function LottoResults() {
       </dl>
       <p className="lotto-foot text-muted">Winning numbers from the South African national lottery{data.fetchedAt ? `, updated ${new Date(data.fetchedAt).toLocaleDateString("en-ZA", { day: "numeric", month: "short" })}` : ""}. <a href="https://www.nationallottery.co.za" target="_blank" rel="noopener noreferrer" className="lotto-link">Verify on the official site</a>. 18+ only — play responsibly.</p>
     </aside>
-  );
-}
-const IEC_BTN = "inline-flex h-11 items-center gap-1.5 border-2 border-navy px-4 text-sm font-extrabold text-navy transition-colors hover:bg-navy hover:text-white";
-export function IecSummary({ className = "" }: { className?: string }) {
-  const { settings } = useControl();
-  const { now } = useNews();
-  const { results } = useIec(settings.refreshMinutes);
-  const TOP_N = 6;
-  const data = results.state === "ready" ? results.data : undefined;
-  const totals = data?.totals;
-  const top = data ? data.parties.filter((p) => p.id > 0).slice(0, TOP_N) : [];
-  const valid = totals?.validVotes || 1;
-  const share = (v: number) => v / valid * 100;
-  const maxShare = Math.max(...top.map((p) => share(p.votes)), 1);
-  const undecided = totals ? totals.councils - totals.majority - totals.hung : 0;
-  const asAt = data?.reportedAt ? ` · figures as at ${timeOrDate(data.reportedAt, now)}` : "";
-  return (
-    <section aria-labelledby="home-results" className={`border border-brand/25 bg-paper p-4 sm:p-5 ${className}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
-        <h3 id="home-results" className="text-[19px] font-black uppercase leading-tight tracking-[-0.01em]">IEC results <span className="text-[13.5px] font-extrabold normal-case tracking-normal text-muted">· 2026 local government elections</span></h3>
-        <p role="status" className="flex items-center gap-2 text-[13.5px] font-bold text-body">
-          {results.state === "loading" && "Fetching results from the IEC…"}
-          {results.state === "error" && "The results could not be loaded just now."}
-          {results.state === "ready" && results.origin === "live" && !results.missed && <><span className="live-dot size-2 shrink-0 rounded-full bg-brand [--pulse-color:var(--color-brand)]" aria-hidden="true" /><span>Live from the IEC{asAt}</span></>}
-          {results.state === "ready" && results.origin === "live" && results.missed && <><span className="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true" /><span>The IEC could not be reached on the last check{asAt}</span></>}
-          {results.state === "ready" && results.origin === "saved" && <><span className="size-2 shrink-0 rounded-full bg-warn" aria-hidden="true" /><span>Saved copy{asAt}</span></>}
-        </p>
-      </div>
-      {results.state === "loading" && (
-        <div className="mt-4 grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 lg:grid-cols-6" aria-hidden="true">
-          {Array.from({ length: TOP_N }, (_, i) => <div key={i} className="h-[88px] animate-pulse bg-line/70 motion-reduce:animate-none" />)}
-        </div>
-      )}
-      {data && totals && (
-        <>
-          <ul className="mt-4 grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 lg:grid-cols-6">
-            {top.map((p) => (
-              <li key={p.id} className="flex flex-col">
-                <span className="text-[25px] font-black leading-none tabular-nums tracking-[-0.01em] sm:text-[27px]">{share(p.votes).toFixed(2)}%</span>
-                <span className="mt-1.5 text-[14.5px] font-extrabold leading-snug">{p.name}</span>
-                <span className="mt-auto block pt-2" aria-hidden="true"><span className="block h-1.5 bg-line"><span className="block h-full bg-navy" style={{ width: `${share(p.votes) / maxShare * 100}%` }} /></span></span>
-                <span className="mt-1.5 text-[13.5px] tabular-nums text-body">{fmtNum(p.seats)} council seats</span>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-4 border-t border-line pt-3 text-[14.5px] leading-relaxed text-body">
-            <span className="font-bold text-ink">{fmtNum(totals.councils)} councils:</span> {fmtNum(totals.majority)} won outright, <Link to="/results?result=hung#results-councils" className="font-bold text-navy underline underline-offset-[3px]">{fmtNum(totals.hung)} hung</Link>{undecided > 0 ? `, ${fmtNum(undecided)} still being decided` : ""}. {fmtNum(totals.seatsAllocated)} of {fmtNum(totals.seats)} seats allocated. Share is of all valid votes on the ward and PR ballots.
-          </p>
-        </>
-      )}
-      <ul className="mt-3 flex flex-wrap gap-2.5">
-        <li><Link to="/results" className={IEC_BTN}>Full results, council by council <ChevronRight size={15} strokeWidth={2.6} aria-hidden="true" /></Link></li>
-        <li><Link to="/results/party" className={IEC_BTN}>Results by party <ChevronRight size={15} strokeWidth={2.6} aria-hidden="true" /></Link></li>
-        <li><Link to="/results#results-coalitions" className={IEC_BTN}>Possible coalitions <ChevronRight size={15} strokeWidth={2.6} aria-hidden="true" /></Link></li>
-        <li><Link to="/results/seats" className={IEC_BTN}>Seat calculator and coalitions <ChevronRight size={15} strokeWidth={2.6} aria-hidden="true" /></Link></li>
-      </ul>
-    </section>
   );
 }
 export function Pulse({ className = "" }: { className?: string }) { return <div className={`animate-pulse bg-line/70 motion-reduce:animate-none ${className}`} />; }

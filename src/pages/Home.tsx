@@ -12,7 +12,6 @@ import { LeadStory, StoryCard, StoryRow, StoryLine } from '../components/StoryCa
 import { AdSlot } from '../components/AdSlot'
 import { RandWatch } from '../components/Widgets'
 import { LottoResults } from '../components/LottoResults'
-import { ResultsBrief } from '../components/ResultsBrief'
 import { EmptyFeeds, HomeSkeleton } from '../components/Chrome'
 
 const FEATURE_SECTIONS = ['south-africa', 'politics', 'business']
@@ -269,7 +268,6 @@ export default function Home() {
                 </span>
               )}
             </SectionHeading>
-            <ResultsBrief className="mb-7" />
             <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-12">
               <div className="lg:col-span-5">
                 <StoryCard item={elections.feature[0]} size="lg" summary />

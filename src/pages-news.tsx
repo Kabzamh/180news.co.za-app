@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams, useNavigate } from "react-router-dom"
 import { Bookmark, ChevronRight, ExternalLink, Play, Search, Trash2, X } from "lucide-react";
 import { fetchPublishedCmsStory, trackCmsEvent, trackCmsView, useControl, useNews, usePageTitle, useSaved, useSocialMeta } from "./lib/providers";
 import { CMS, NEWSROOM_PUBLIC_API, SECTION_MAP, SOURCES, dayLabel, relTime, sourceName, storyPath, tagPath, timeHM, dateTimeSAST, ymd, feedsForSection, cmsNumericId, isCmsItem, stripHtml, type NewsItem } from "./lib/data";
-import { AdSlot, FeedsDown, GridSkeleton, IecSummary, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
+import { AdSlot, FeedsDown, GridSkeleton, LeadCard, PageHead, RandWatch, RowCard, SOCIALS, SaveButton, SectionHead, StoryCard, StoryImage, TextCard } from "./components";
 
 const LATEST_PAGE = 30;
 export function LatestPage() {
@@ -80,7 +80,6 @@ export function SectionPage() {
       <PageHead title={section?.label ?? slug}>
         {ready && items.length > 0 && <p className="mt-2 text-[15px] text-muted" aria-live="polite">{filtered.length} {filtered.length === 1 ? "story" : "stories"} from {sourceFilter === "all" ? `${sources.length} ${sources.length === 1 ? "newsroom" : "newsrooms"}` : sourceName(sourceFilter)}</p>}
       </PageHead>
-      {slug === "elections" && <IecSummary className="mt-5" />}
       {sources.length > 1 && (
         <div role="group" aria-label="Filter by newsroom" className="no-scrollbar -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
           <button type="button" aria-pressed={sourceFilter === "all"} onClick={() => { setSourceFilter("all"); setCount(SECTION_PAGE); }} className={chip(sourceFilter === "all")}>All newsrooms</button>

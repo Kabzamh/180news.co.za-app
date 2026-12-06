@@ -112,13 +112,6 @@ function SectionNav() {
                       {section.label}
                     </NavLink>
                   </li>
-                  {section.id === 'elections' && (
-                    <li>
-                      <NavLink to="/results" className={linkClass}>
-                        IEC results
-                      </NavLink>
-                    </li>
-                  )}
                 </Fragment>
               ))}
             </ul>

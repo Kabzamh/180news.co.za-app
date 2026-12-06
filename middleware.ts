@@ -38,7 +38,7 @@ function resolveImageUrl(raw: unknown): string | undefined {
   return undefined;
 }
 
-/** Read the static index.html from the same origin. */
+/** Fetch and return the static index.html from the same origin. */
 async function getIndexHtml(req: Request): Promise<string> {
   const origin = new URL(req.url).origin;
   try {
@@ -94,24 +94,42 @@ export default async function middleware(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const origin = url.origin;
 
+  // Always fetch the base HTML — we return it for pass-through cases too.
+  const html = await getIndexHtml(req);
+
+  // Only attempt article injection for /story/:id routes with a numeric CMS ID.
   const match = url.pathname.match(/^\/story\/(.+)$/);
   if (!match) {
-    return fetch(req);
+    return new Response(html, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      },
+    });
   }
 
   const storyId = match[1];
   const numericMatch = storyId.match(/(\d+)$/);
   if (!numericMatch) {
-    return fetch(req);
+    return new Response(html, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      },
+    });
   }
   const numericId = numericMatch[1];
 
   const article = await fetchArticle(numericId);
   if (!article) {
-    return fetch(req);
+    return new Response(html, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "public, max-age=0, must-revalidate",
+      },
+    });
   }
 
-  const html = await getIndexHtml(req);
   const modifiedHtml = injectArticleMeta(html, article, numericId, origin);
 
   return new Response(modifiedHtml, {

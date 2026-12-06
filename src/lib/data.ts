@@ -18,6 +18,7 @@ export const SECTIONS: SectionDef[] = [
   { id: "life", label: "Life" },
   { id: "opinion", label: "Opinions" },
   { id: "vacancies", label: "Vacancies" },
+  { id: "gig-guide", label: "Gig Guide" },
 ];
 export const SECTION_MAP: Record<string, SectionDef> = Object.fromEntries(SECTIONS.map((s) => [s.id, s]));
 
@@ -82,6 +83,8 @@ export const FEEDS: FeedDef[] = [
   { id: "citizen-opinion", sourceId: "citizen", section: "opinion", ttlSeconds: 900, url: "https://www.citizen.co.za/news/opinion/feed/" },
   { id: "iol-opinion", ...IOL, section: "opinion", ttlSeconds: 900, url: "https://iol.co.za/rss/iol/opinion/" },
   { id: "govposts-vacancies", sourceId: "govposts", section: "vacancies", ttlSeconds: 600, url: "https://govposts.co.za/feeds/jobs.xml" },
+  { id: "iol-music", ...IOL, section: "gig-guide", ttlSeconds: 600, url: "https://iol.co.za/rss/iol/entertainment/music/" },
+  { id: "iol-entertainment", ...IOL, section: "gig-guide", ttlSeconds: 600, url: "https://iol.co.za/rss/iol/entertainment/" },
 ];
 export const feedsForSection = (section: string) => FEEDS.filter((f) => f.section === section);
 

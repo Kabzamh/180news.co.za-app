@@ -387,7 +387,8 @@ var FEEDS = [
   // Opinions
   { id: "dm-opinion", ...dm, section: "opinion", ttlSeconds: 900, url: "https://www.dailymaverick.co.za/dmrss/?section=opinionistas" },
   { id: "citizen-opinion", sourceId: "citizen", section: "opinion", ttlSeconds: 900, url: "https://www.citizen.co.za/news/opinion/feed/" },
-  { id: "iol-opinion", ...iol, section: "opinion", ttlSeconds: 900, url: "https://iol.co.za/rss/iol/opinion/" }
+  { id: "iol-opinion", ...iol, section: "opinion", ttlSeconds: 900, url: "https://iol.co.za/rss/iol/opinion/" },
+  { id: "gig-guide", sourceId: "eventza", section: "gig-guide", ttlSeconds: 600 }
 ];
 var DEFAULT_TTL_SECONDS = 150;
 function feedTtlSeconds(feed) {
@@ -446,6 +447,45 @@ function fallback(id, error) {
   if (kept && Date.now() - kept.at < KEEP_ON_ERROR_MS) return { ok: true, items: kept.items, fetchedAt: kept.at };
   return { ok: false, error };
 }
+var GIG_API_URL = "https://saeventfind.co.za/api/events?category=Music%20%26%20Nightlife&pageSize=30";
+var GIG_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 180news/1.0 (+https://180news.co.za)";
+function gigEscape(s) { if (!s) return ""; return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;"); }
+function gigStripHtml(s) { if (!s) return ""; return String(s).replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&nbsp;/g, " ").trim(); }
+function gigBuildDesc(ev) {
+  var parts = [];
+  var dateStr = ev.start_at ? new Date(ev.start_at).toLocaleDateString("en-ZA", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+  if (dateStr) parts.push(dateStr);
+  if (ev.venue) parts.push(ev.venue);
+  if (ev.city) parts.push(ev.city);
+  if (ev.price_type === "paid" && ev.price_from) parts.push("Tickets from R" + ev.price_from.toLocaleString());
+  else if (ev.price_type === "free") parts.push("Free entry");
+  if (ev.organiser) parts.push("Organiser: " + ev.organiser);
+  if (ev.ticket_url) parts.push("Book: " + ev.ticket_url);
+  if (ev.description) parts.push(gigStripHtml(ev.description));
+  return gigEscape(parts.filter(Boolean).join(" | "));
+}
+async function fetchGigGuide(feed, limit = 24, timeoutMs = 10000) {
+  var res = await fetch(GIG_API_URL, { headers: { "User-Agent": GIG_UA, Accept: "application/json" }, redirect: "follow", signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error("HTTP " + res.status);
+  var json = await res.json();
+  var events = Array.isArray(json.events) ? json.events : [];
+  if (events.length === 0) throw new Error("No events returned");
+  var now = Date.now();
+  var items = [];
+  for (var i = 0; i < events.length && items.length < limit; i++) {
+    var ev = events[i];
+    var link = ev.official_source_url || ev.ticket_url || ("https://saeventfind.co.za/events/" + ev.slug);
+    var title = ev.title;
+    if (!title || !link) continue;
+    var summary = gigBuildDesc(ev);
+    var published = ev.start_at ? new Date(ev.start_at).getTime() : null;
+    if (published !== null && (!isFinite(published) || published <= 0)) published = null;
+    if (published !== null && published > now) published = now;
+    items.push({ id: "gig-" + ev.id, title: title, link: link, summary: summary, ...ev.image_url ? { image: ev.image_url } : {}, published: published, feedId: feed.id, sourceId: feed.sourceId, section: feed.section });
+  }
+  return items;
+}
+
 function getFeed(id) {
   const def = FEED_BY_ID[id];
   const kept = memory.get(id);
@@ -456,7 +496,7 @@ function getFeed(id) {
   if (waiting && Date.now() < waiting.until) return Promise.resolve(fallback(id, waiting.error));
   const running = inFlight.get(id);
   if (running) return running;
-  const job = fetchFeed(def).then((items) => {
+  const job = (id === "gig-guide" ? fetchGigGuide(def) : fetchFeed(def)).then((items) => {
     const at = Date.now();
     memory.set(id, { at, items });
     backoff.delete(id);

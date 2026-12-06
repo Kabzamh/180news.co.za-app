@@ -118,7 +118,7 @@ export default async function middleware(req: Request): Promise<Response> {
       },
     });
   }
-  const numericId = numericMatch[1];
+  const numericId = String(parseInt(numericMatch[1], 10));
 
   const article = await fetchArticle(numericId);
   if (!article) {

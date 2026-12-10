@@ -57,7 +57,8 @@ function composeHome(bySection: Record<string, NewsItem[]>, all: NewsItem[], hea
   const blocks = {} as Record<HomeSectionId, Block>;
   for (const id of layout) { const [featureCount,restCount,imageFirst] = sizes[id]; blocks[id] = sectionBlock(bySection,id,featureCount,restCount,imageFirst,used); }
   const rail = all.filter((i) => !used.has(i.id)).slice(0, 9);
-  return { lead, secondary, top, rail, blocks };
+  const topIds = new Set<string>([...(lead ? [lead.id] : []), ...secondary.map((i) => i.id), ...top.map((i) => i.id)]);
+  return { lead, secondary, top, rail, blocks, topIds };
 }
 function LatestRail({ items }: { items: NewsItem[] }) {
   const { now } = useNews();
@@ -98,6 +99,36 @@ function SplitBlock({ id, block }: { id: string; block: Block }) {
       <SectionHead id={head.id} title={head.title} to={head.to} moreLabel={head.moreLabel} />
       {block.feature[0] && <div><StoryCard item={block.feature[0]} size="lg" summary /></div>}
       <ul className="mt-5 divide-y divide-line border-t border-line">{block.rest.map((i) => <li key={i.id} className="py-3.5"><TextCard item={i} /></li>)}</ul>
+    </section>
+  );
+}
+function CategoryHighlights({ bySection, layout, exclude }: { bySection: Record<string, NewsItem[]>; layout: HomeSectionId[]; exclude: Set<string> }) {
+  const items = layout
+    .map((slug) => ({ slug, label: SECTION_MAP[slug].label, pool: interleave(bySection[slug] ?? []) }))
+    .filter((g) => g.pool.length > 0)
+    .map((g) => ({ ...g, stories: g.pool.filter((i) => !exclude.has(i.id)).slice(0, 3) }))
+    .filter((g) => g.stories.length > 0);
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="home-highlights" className="wrap mt-12 md:mt-16">
+      <SectionHead id="home-highlights" title="Category highlights" to="/latest" moreLabel="See all" />
+      <div className="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-3">
+        {items.map((g) => (
+          <div key={g.slug} className="rounded-xl border border-line bg-paper p-5">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-black uppercase tracking-[0.06em] text-brand">{g.label}</h3>
+              <Link to={`/section/${g.slug}`} className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-navy hover:underline">More<ChevronRight size={13} strokeWidth={2.5} aria-hidden="true" /></Link>
+            </div>
+            <ul className="flex flex-col">
+              {g.stories.map((i, c) => (
+                <li key={i.id} className={c > 0 ? "border-t border-line pt-3" : ""}>
+                  <RowCard item={i} thumb={false} summary={c === 0} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -217,6 +248,7 @@ export function HomePage() {
         <div className="lg:col-span-3"><LatestRail items={home.rail} /></div>
       </div>
       <AdSlot id="home" at="top" className="wrap mt-10 md:mt-12" />
+      <CategoryHighlights bySection={bySection} layout={layout} exclude={home.topIds} />
       {layout.map((slug, index) => (
         <Fragment key={slug}>
           {slug === 'world' || slug === 'africa'

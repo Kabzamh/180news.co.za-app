@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Link2, Pencil, Share2, Star } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -158,8 +159,13 @@ function OwnArticle({ item }: { item: NewsItem }) {
   const { settings, articles, liveAt, patchArticle, readerState } = useControl()
   const [copy, setCopy] = useState<'idle' | 'done' | 'failed'>('idle')
   const paragraphs = (item.body ?? '').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean)
+  // Newsroom stories carry rich HTML bodies; app-written stories are plain text.
+  const htmlBody = item.body && /<[a-z][\s\S]*>/i.test(item.body)
+    ? DOMPurify.sanitize(item.body, { USE_PROFILES: { html: true }, ADD_ATTR: ['target'] })
+    : null
+  const plainBody = htmlBody ? (item.body ?? '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : item.body ?? ''
   const linkText = `${item.tags?.length ? `\n\nTags: ${item.tags.join(', ')}` : ''}${item.links?.length ? `\n\nLinks:\n${item.links.join('\n')}` : ''}`
-  const articleText = `${item.title}\nBy ${item.author ?? 'a 180news reader'}\n\n${item.summary}\n\n${item.body ?? ''}`
+  const articleText = `${item.title}\nBy ${item.author ?? 'a 180news reader'}\n\n${item.summary}\n\n${plainBody}`
   const fullText = articleText + linkText
   // The publishing controls are for the signed-in team; readers see the article and nothing else.
   const { status, user } = useAuth()
@@ -192,11 +198,15 @@ function OwnArticle({ item }: { item: NewsItem }) {
   return (
     <>
       <div className="mt-6 max-w-[64ch] space-y-5 text-[18px] leading-[1.7] text-body">
-        {paragraphs.map((p, i) => (
-          <p key={i} className="whitespace-pre-line">
-            {p}
-          </p>
-        ))}
+        {htmlBody ? (
+          <div className="article-body" dangerouslySetInnerHTML={{ __html: htmlBody }} />
+        ) : (
+          paragraphs.map((p, i) => (
+            <p key={i} className="whitespace-pre-line">
+              {p}
+            </p>
+          ))
+        )}
       </div>
 
       {item.media && item.media.length > 0 && <ArticleMedia media={item.media} />}

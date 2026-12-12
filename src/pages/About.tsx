@@ -1,9 +1,11 @@
+import { useEffect, useState } from 'react'
 import { useControl } from '../lib/control'
 import { useTitle } from '../lib/extras'
 import { FEEDS, PUBLISHERS, SECTION_BY_ID } from '../lib/feed/sources'
 import { stamp } from '../lib/format'
 import { useNews } from '../lib/news/store'
 import type { FeedState } from '../lib/news/store'
+import { NEWSROOM_API_HREF, loadNewsroom } from '../lib/newsroom'
 
 function describe(state: FeedState | undefined, checking: boolean): { label: string; tone: string } {
   if (!state || (state.origin === 'none' && checking)) return { label: 'Checking…', tone: 'bg-line text-body' }
@@ -21,6 +23,31 @@ export default function About() {
   useTitle('About & feed status')
   const { feeds, now, refreshing, ready, refresh, status } = useNews()
   const { refreshMinutes } = useControl().settings
+
+  // The 180news API row: probe the same payload the front page reads.
+  const [apiState, setApiState] = useState<'checking' | 'live' | 'down'>('checking')
+  const [apiProbe, setApiProbe] = useState<{ at: number; stories: number } | null>(null)
+  useEffect(() => {
+    let alive = true
+    void loadNewsroom().then((desk) => {
+      if (!alive) return
+      if (desk) {
+        setApiState('live')
+        setApiProbe({ at: Date.now(), stories: desk.articles.length })
+      } else {
+        setApiState('down')
+      }
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+  const apiInfo =
+    apiState === 'checking'
+      ? { label: 'Checking…', tone: 'bg-line text-body' }
+      : apiState === 'live'
+        ? { label: 'Live', tone: 'bg-[#dff5e8] text-[#0b5a2e]' }
+        : { label: 'Unavailable', tone: 'bg-brand-tint text-brand' }
 
   return (
     <div className="wrap max-w-[980px] pt-7 md:pt-10">
@@ -97,6 +124,24 @@ export default function About() {
               </tr>
             </thead>
             <tbody>
+              <tr className="border-t border-line">
+                <th scope="row" className="px-4 py-3 font-bold">
+                  <a
+                    href={NEWSROOM_API_HREF}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-navy underline-offset-2 hover:underline"
+                  >
+                    180news API
+                  </a>
+                </th>
+                <td className="px-4 py-3 text-body">All sections</td>
+                <td className="px-4 py-3">
+                  <span className={`inline-block rounded-full px-2.5 py-1 text-[12.5px] font-bold ${apiInfo.tone}`}>{apiInfo.label}</span>
+                </td>
+                <td className="px-4 py-3 text-right tabular-nums text-body">{apiProbe ? apiProbe.stories : '–'}</td>
+                <td className="px-4 py-3 tabular-nums text-body">{apiProbe ? stamp(apiProbe.at, now) : '–'}</td>
+              </tr>
               {FEEDS.map((def) => {
                 const state = feeds[def.id]
                 const info = describe(state, refreshing || !ready)

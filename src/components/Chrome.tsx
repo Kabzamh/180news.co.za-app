@@ -172,7 +172,16 @@ export function Footer() {
 
       <div className="border-t border-white/20">
         <div className="wrap flex flex-col gap-2 py-5 text-[13px] leading-relaxed text-white/75 md:flex-row md:items-center md:justify-between">
-          <p>© {year} 180news. Headlines, summaries and images belong to their respective publishers.</p>
+          <p>
+            © {year} 180news. Headlines, summaries and images belong to their respective publishers.{' '}
+            <Link to="/privacy" className="underline hover:text-white">
+              Privacy
+            </Link>
+            {' · '}
+            <Link to="/terms" className="underline hover:text-white">
+              Terms
+            </Link>
+          </p>
           <p>
             Weather by{' '}
             <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">

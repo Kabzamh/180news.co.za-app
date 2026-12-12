@@ -6,7 +6,6 @@ import { PUBLISHERS } from '../lib/feed/sources'
 import { useNews } from '../lib/news/store'
 import { useSaved } from '../lib/saved'
 import { Logo } from './Header'
-import { NEWSROOM_API_HREF } from '../lib/newsroom'
 import { NewsletterSignup } from './NewsletterSignup'
 import { SocialLinks } from './SocialLinks'
 
@@ -161,9 +160,9 @@ export function Footer() {
               </li>
             ))}
             <li>
-              <a href={NEWSROOM_API_HREF} target="_blank" rel="noopener noreferrer" className={link}>
+              <Link to="/api" className={link}>
                 180news API
-              </a>
+              </Link>
             </li>
           </ul>
         </nav>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useControl } from '../lib/control'
 import { useTitle } from '../lib/extras'
 import { FEEDS, PUBLISHERS, SECTION_BY_ID } from '../lib/feed/sources'
 import { stamp } from '../lib/format'
 import { useNews } from '../lib/news/store'
 import type { FeedState } from '../lib/news/store'
-import { NEWSROOM_API_HREF, loadNewsroom } from '../lib/newsroom'
+import { loadNewsroom } from '../lib/newsroom'
 
 function describe(state: FeedState | undefined, checking: boolean): { label: string; tone: string } {
   if (!state || (state.origin === 'none' && checking)) return { label: 'Checking…', tone: 'bg-line text-body' }
@@ -126,14 +127,9 @@ export default function About() {
             <tbody>
               <tr className="border-t border-line">
                 <th scope="row" className="px-4 py-3 font-bold">
-                  <a
-                    href={NEWSROOM_API_HREF}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-navy underline-offset-2 hover:underline"
-                  >
+                  <Link to="/api" className="text-navy underline-offset-2 hover:underline">
                     180news API
-                  </a>
+                  </Link>
                 </th>
                 <td className="px-4 py-3 text-body">All sections</td>
                 <td className="px-4 py-3">

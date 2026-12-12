@@ -8,6 +8,7 @@ import { ControlProvider } from './lib/control'
 import { NewsProvider } from './lib/news/store'
 import { SavedProvider } from './lib/saved'
 import About from './pages/About'
+import Api from './pages/Api'
 import Privacy from './pages/Privacy'
 import Terms from './pages/Terms'
 import Admin from './pages/Admin'
@@ -58,6 +59,7 @@ function Shell() {
           <Route path="/search" element={<Search />} />
           <Route path="/saved" element={<Saved />} />
           <Route path="/about" element={<About />} />
+          <Route path="/api" element={<Api />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/submit" element={<AdminGate area="write"><Submit /></AdminGate>} />

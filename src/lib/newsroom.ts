@@ -343,6 +343,13 @@ export function trackNewsroomView(item: string | undefined, path: string): void 
 export type SubscribeResult = 'ok' | 'already' | 'error'
 
 /**
+ * The newsroom API in one click: the public homepage RPC with the anon key
+ * (a public credential by design) appended, so the footer's "180news API"
+ * link opens straight to the live JSON payload the app itself reads.
+ */
+export const NEWSROOM_API_HREF = `${REST}/rpc/newsroom_public_homepage?apikey=${ANON_KEY}`
+
+/**
  * Join the newsletter list. `newsroom_subscriptions` allows public inserts
  * (RLS) and carries a unique index on email, so a repeat address comes back
  * as a 409 and is reported as `already` instead of a duplicate row.

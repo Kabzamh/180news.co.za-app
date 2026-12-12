@@ -338,3 +338,33 @@ export function trackNewsroomView(item: string | undefined, path: string): void 
     /* a missed count is not worth troubling the reader */
   })
 }
+
+/** Outcome of a newsletter sign-up: stored, already on the list, or failed. */
+export type SubscribeResult = 'ok' | 'already' | 'error'
+
+/**
+ * Join the newsletter list. `newsroom_subscriptions` allows public inserts
+ * (RLS) and carries a unique index on email, so a repeat address comes back
+ * as a 409 and is reported as `already` instead of a duplicate row.
+ */
+export async function subscribeNewsletter(email: string): Promise<SubscribeResult> {
+  try {
+    const res = await fetch(`${REST}/newsroom_subscriptions`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${ANON_KEY}`,
+        Prefer: 'return=minimal',
+      },
+      body: JSON.stringify({ email: email.trim().toLowerCase(), source: 'www' }),
+      signal: timeoutSignal(REST_TIMEOUT_MS),
+    })
+    if (res.ok) return 'ok'
+    if (res.status === 409) return 'already'
+    return 'error'
+  } catch {
+    return 'error'
+  }
+}

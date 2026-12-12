@@ -6,6 +6,7 @@ import { PUBLISHERS } from '../lib/feed/sources'
 import { useNews } from '../lib/news/store'
 import { useSaved } from '../lib/saved'
 import { Logo } from './Header'
+import { NewsletterSignup } from './NewsletterSignup'
 import { SocialLinks } from './SocialLinks'
 
 /** App-style tab bar for phones. */
@@ -106,6 +107,7 @@ export function Footer() {
             </ul>
           </address>
           <SocialLinks />
+          <NewsletterSignup />
           <div className="mt-4 max-w-sm border border-white/25 bg-white/10 px-4 py-3">
             <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
               <Megaphone size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />

@@ -1,7 +1,8 @@
 /**
- * Newsletter sign-up for the footer: posts straight to the newsroom's
- * public `newsroom_subscriptions` table (RLS allows public inserts).
- * A hidden honeypot field quietly discards bot submissions.
+ * Newsletter sign-up, shown as a full-width strip above the footer columns:
+ * intro on the left, form on the right (stacked on mobile). Posts straight
+ * to the newsroom's public `newsroom_subscriptions` table (RLS allows
+ * public inserts). A hidden honeypot field quietly discards bot submissions.
  */
 import { Check, Mail } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -41,12 +42,12 @@ export function NewsletterSignup() {
 
   if (status === 'done' || status === 'already') {
     return (
-      <div className="border border-white/25 bg-white/10 px-4 py-3" role="status">
+      <div role="status">
         <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
           <Check size={17} strokeWidth={2.4} className="shrink-0 text-white/75" aria-hidden="true" />
           {status === 'done' ? "You're on the list" : 'Already subscribed'}
         </h2>
-        <p className="text-[15px] text-white/85">
+        <p className="mt-1 text-[15px] text-white/85">
           {status === 'done'
             ? 'The 180news briefing will land in your inbox.'
             : 'This email address already receives the 180news briefing.'}
@@ -56,13 +57,15 @@ export function NewsletterSignup() {
   }
 
   return (
-    <div className="border border-white/25 bg-white/10 px-4 py-3">
-      <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
-        <Mail size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />
-        Newsletter
-      </h2>
-      <p className="text-[15px] text-white/85">The day's top stories, straight to your inbox.</p>
-      <form onSubmit={submit} className="mt-3 flex flex-wrap gap-2">
+    <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+      <div className="md:max-w-md">
+        <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
+          <Mail size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />
+          Newsletter
+        </h2>
+        <p className="mt-1 text-[15px] text-white/85">The day's top stories, straight to your inbox.</p>
+      </div>
+      <form onSubmit={submit} className="flex w-full flex-wrap gap-2 md:w-auto md:shrink-0">
         <label className="sr-only" htmlFor="newsletter-email">
           Email address
         </label>
@@ -78,7 +81,7 @@ export function NewsletterSignup() {
             if (status === 'invalid' || status === 'error') setStatus('idle')
           }}
           placeholder="you@example.com"
-          className="h-11 min-w-0 flex-1 rounded-lg border border-white/30 bg-white px-3.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-white/40"
+          className="h-11 min-w-0 flex-1 rounded-lg border border-white/30 bg-white px-3.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-white/40 md:w-[300px] md:flex-none"
         />
         <input
           type="text"
@@ -93,21 +96,21 @@ export function NewsletterSignup() {
         <button
           type="submit"
           disabled={status === 'busy'}
-          className="h-11 shrink-0 cursor-pointer rounded-lg bg-brand px-4 text-[15px] font-bold text-white transition-colors hover:bg-brand-strong disabled:cursor-progress disabled:opacity-70"
+          className="h-11 shrink-0 cursor-pointer rounded-lg bg-brand px-5 text-[15px] font-bold text-white transition-colors hover:bg-brand-strong disabled:cursor-progress disabled:opacity-70"
         >
           {status === 'busy' ? 'Joining…' : 'Subscribe'}
         </button>
+        {status === 'invalid' && (
+          <p role="alert" className="w-full text-sm font-bold text-white">
+            Enter a valid email address.
+          </p>
+        )}
+        {status === 'error' && (
+          <p role="alert" className="w-full text-sm font-bold text-white">
+            Couldn't subscribe — please try again.
+          </p>
+        )}
       </form>
-      {status === 'invalid' && (
-        <p role="alert" className="mt-2 text-sm font-bold text-white">
-          Enter a valid email address.
-        </p>
-      )}
-      {status === 'error' && (
-        <p role="alert" className="mt-2 text-sm font-bold text-white">
-          Couldn't subscribe — please try again.
-        </p>
-      )}
     </div>
   )
 }

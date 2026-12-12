@@ -41,7 +41,7 @@ export function NewsletterSignup() {
 
   if (status === 'done' || status === 'already') {
     return (
-      <div className="mt-4 max-w-sm border border-white/25 bg-white/10 px-4 py-3" role="status">
+      <div className="border border-white/25 bg-white/10 px-4 py-3" role="status">
         <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
           <Check size={17} strokeWidth={2.4} className="shrink-0 text-white/75" aria-hidden="true" />
           {status === 'done' ? "You're on the list" : 'Already subscribed'}
@@ -56,7 +56,7 @@ export function NewsletterSignup() {
   }
 
   return (
-    <div className="mt-4 max-w-sm border border-white/25 bg-white/10 px-4 py-3">
+    <div className="border border-white/25 bg-white/10 px-4 py-3">
       <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
         <Mail size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />
         Newsletter

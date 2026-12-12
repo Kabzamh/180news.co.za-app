@@ -77,7 +77,7 @@ export function Footer() {
   const link = 'inline-flex min-h-9 items-center text-[15px] text-white/85 hover:text-white hover:underline'
   return (
     <footer className="on-dark mt-16 bg-navy-deep pb-[calc(82px+env(safe-area-inset-bottom))] text-white md:pb-0">
-      <div className="wrap grid gap-10 py-12 md:grid-cols-12">
+      <div className="wrap grid gap-x-10 gap-y-12 py-12 md:grid-cols-12">
         <div className="md:col-span-4">
           <Link to="/" aria-label="180news — home" className="inline-block bg-white px-4 py-3">
             <Logo className="h-16 w-auto" />
@@ -107,22 +107,9 @@ export function Footer() {
             </ul>
           </address>
           <SocialLinks />
-          <NewsletterSignup />
-          <div className="mt-4 max-w-sm border border-white/25 bg-white/10 px-4 py-3">
-            <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
-              <Megaphone size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />
-              Advertise with us
-            </h2>
-            <p className="text-[15px] text-white/85">
-              Call:{' '}
-              <a href={telHref(settings.adPhone)} className="inline-flex min-h-11 items-center font-bold tabular-nums text-white hover:underline">
-                {settings.adPhone}
-              </a>
-            </p>
-          </div>
         </div>
 
-        <nav aria-label="Footer sections" className="md:col-span-3">
+        <nav aria-label="Footer sections" className="md:col-span-4">
           <h2 className="text-sm font-black uppercase tracking-[0.06em]">Sections</h2>
           <ul className="mt-3 grid grid-cols-2 gap-x-6">
             <li>
@@ -145,7 +132,7 @@ export function Footer() {
           </ul>
         </nav>
 
-        <nav aria-label="News sources" className="md:col-span-3">
+        <nav aria-label="News sources" className="md:col-span-4">
           <h2 className="text-sm font-black uppercase tracking-[0.06em]">Sources</h2>
           <ul className="mt-3 grid grid-cols-2 gap-x-6">
             {Object.values(PUBLISHERS).map((p) => (
@@ -158,16 +145,24 @@ export function Footer() {
           </ul>
         </nav>
 
-        <nav aria-label="Admin" className="md:col-span-2">
-          <h2 className="text-sm font-black uppercase tracking-[0.06em]">180news</h2>
-          <ul className="mt-3">
-            <li>
-              <Link to="/admin" className={link}>
-                Admin
-              </Link>
-            </li>
-          </ul>
-        </nav>
+        <div className="md:col-span-7">
+          <NewsletterSignup />
+        </div>
+
+        <div className="md:col-span-5">
+          <div className="flex h-full flex-col justify-center border border-white/25 bg-white/10 px-4 py-3">
+            <h2 className="flex items-center gap-2.5 text-sm font-black uppercase tracking-[0.06em]">
+              <Megaphone size={17} strokeWidth={2.2} className="shrink-0 text-white/75" aria-hidden="true" />
+              Advertise with us
+            </h2>
+            <p className="text-[15px] text-white/85">
+              Call:{' '}
+              <a href={telHref(settings.adPhone)} className="inline-flex min-h-11 items-center font-bold tabular-nums text-white hover:underline">
+                {settings.adPhone}
+              </a>
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="border-t border-white/20">
@@ -182,6 +177,10 @@ export function Footer() {
             <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline hover:text-white">
               Rates by ExchangeRate-API
             </a>
+            {' · '}
+            <Link to="/admin" className="underline hover:text-white">
+              Admin
+            </Link>
           </p>
         </div>
       </div>

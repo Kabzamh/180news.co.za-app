@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { AdSlot } from '../components/AdSlot'
 import { FeedsDown, FrontSkeleton } from '../components/Chrome'
@@ -9,9 +9,9 @@ import { SectionHeading } from '../components/SectionHeading'
 import { LeadStory, StoryCard, StoryHeadline, StoryRow } from '../components/StoryCard'
 import { ListingsBand } from '../components/ListingBits'
 import { RandWatch } from '../components/Widgets'
-import { HEADLINE_SLOTS } from '../lib/control'
+import { HEADLINE_SLOTS, useControl } from '../lib/control'
 import { useTitle } from '../lib/extras'
-import { SECTION_BY_ID, publisherName } from '../lib/feed/sources'
+import { SECTION_BY_ID, isListingSection, publisherName } from '../lib/feed/sources'
 import type { NewsItem, SectionId } from '../lib/feed/types'
 import { clock, timeAgo } from '../lib/format'
 import { FRONT_SECTIONS, diversify, useNews } from '../lib/news/store'
@@ -116,6 +116,32 @@ function heading(id: SectionId) {
   return { id: `home-${id}`, title: label, to: `/section/${id}`, moreLabel: `More ${label}` }
 }
 
+type SectionEntry = { kind: 'one'; id: SectionId } | { kind: 'pair'; ids: [SectionId, SectionId] }
+
+/**
+ * The order the sections are rendered in — the CMS's homepage layout when the
+ * newsroom answered, the usual order otherwise. World and Africa share one
+ * row, so they travel together, in whichever order the layout puts them.
+ */
+function orderedEntries(order: SectionId[]): SectionEntry[] {
+  const entries: SectionEntry[] = []
+  const done = new Set<SectionId>()
+  for (const id of order) {
+    if (done.has(id)) continue
+    if (id === 'world' || id === 'africa') {
+      const other: SectionId = id === 'world' ? 'africa' : 'world'
+      const second = order.includes(other) ? other : null
+      done.add(id)
+      if (second) done.add(second)
+      entries.push(second ? { kind: 'pair', ids: [id, second] } : { kind: 'one', id })
+    } else {
+      done.add(id)
+      entries.push({ kind: 'one', id })
+    }
+  }
+  return entries
+}
+
 function RowList({ items, dark = false }: { items: NewsItem[]; dark?: boolean }) {
   return (
     <ul className={`divide-y ${dark ? 'divide-white/20' : 'divide-line'}`}>
@@ -165,12 +191,187 @@ function Column({ id, block }: { id: SectionId; block: Block }) {
 export default function Home() {
   useTitle()
   const { ready, all, bySection, featured, headlines, status } = useNews()
+  const { sections } = useControl()
   const page = useMemo(() => compose(bySection, all, headlines, featured), [bySection, all, headlines, featured])
+  // The CMS's homepage layout decides which sections appear, and in what order.
+  const order = useMemo(() => sections.filter((s) => !isListingSection(s.id)).map((s) => s.id), [sections])
+  const entries = useMemo(() => orderedEntries(order), [order])
 
   if (!ready) return <FrontSkeleton />
   if (all.length === 0 || !page.lead) return <FeedsDown />
 
   const { elections, southAfrica, politics, business, sport, world, africa, tech, life, opinion } = page
+
+  /** One section, in whichever place the layout gave it. */
+  const sectionBody = (id: SectionId) => {
+    switch (id) {
+      case 'elections':
+        if (!elections.feature[0]) return null
+        return (
+          <>
+            <section aria-labelledby="home-elections" className="mt-10 border-y border-brand/20 bg-brand-tint py-9 md:mt-12 md:py-11">
+              <div className="wrap">
+                <SectionHeading id="home-elections" title="Elections update" to="/section/elections" moreLabel="See all">
+                  {status.kind === 'live' && (
+                    <span className="mr-auto hidden items-center gap-2 text-[12.5px] font-extrabold uppercase tracking-[0.04em] text-brand sm:inline-flex">
+                      <span className="live-dot size-2 rounded-full bg-brand [--pulse-color:var(--color-brand)]" aria-hidden="true" />
+                      Live
+                    </span>
+                  )}
+                </SectionHeading>
+                <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-12">
+                  <div className="lg:col-span-5">
+                    <StoryCard item={elections.feature[0]} size="lg" summary />
+                  </div>
+                  <ul className="grid gap-x-8 border-t border-brand/20 sm:grid-cols-2 lg:col-span-7">
+                    {elections.rest.map((item) => (
+                      <li key={item.id} className="border-b border-brand/20 py-3.5">
+                        <StoryHeadline item={item} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            </section>
+            <AdSlot id="home" at="elections" className="wrap mt-10 md:mt-12" />
+          </>
+        )
+      case 'south-africa':
+        if (!southAfrica.feature[0]) return null
+        return (
+          <section aria-labelledby="home-south-africa" className="wrap mt-12 md:mt-16">
+            <SectionHeading {...heading('south-africa')} />
+            <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-12">
+              <div className="lg:col-span-7">
+                <StoryCard item={southAfrica.feature[0]} size="lg" summary />
+              </div>
+              <div className="lg:col-span-5">
+                <RowList items={southAfrica.rest} />
+              </div>
+            </div>
+          </section>
+        )
+      case 'politics':
+        if (!politics.rest.length) return null
+        return (
+          <section aria-labelledby="home-politics" className="wrap mt-12 md:mt-16">
+            <SectionHeading {...heading('politics')} />
+            <CardGrid items={politics.rest} />
+          </section>
+        )
+      case 'business':
+        if (!business.feature[0]) return null
+        return (
+          <>
+            <section aria-labelledby="home-business" className="wrap mt-12 md:mt-16">
+              <SectionHeading {...heading('business')} />
+              <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-12">
+                <div className="lg:col-span-5">
+                  <StoryCard item={business.feature[0]} size="lg" summary />
+                </div>
+                <ul className="divide-y divide-line lg:col-span-4">
+                  {business.rest.map((item) => (
+                    <li key={item.id} className="py-3.5 first:pt-0">
+                      <StoryHeadline item={item} />
+                    </li>
+                  ))}
+                </ul>
+                <div className="lg:col-span-3">
+                  <RandWatch />
+                </div>
+              </div>
+            </section>
+            <AdSlot id="home" at="middle" className="wrap mt-12 md:mt-16" />
+          </>
+        )
+      case 'sport':
+        if (!sport.feature[0]) return null
+        return (
+          <section aria-labelledby="home-sport" className="on-dark dot-band mt-12 py-10 text-white md:mt-16 md:py-14">
+            <div className="wrap">
+              <SectionHeading {...heading('sport')} dark />
+              <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-12">
+                <div className="lg:col-span-6">
+                  <StoryCard item={sport.feature[0]} size="lg" summary dark />
+                </div>
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-6 lg:col-span-6">
+                  {sport.rest.map((item) => (
+                    <li key={item.id}>
+                      <StoryCard item={item} size="sm" dark />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </section>
+        )
+      case 'world':
+      case 'africa': {
+        // World and Africa share one row, but only for as long as the layout keeps both.
+        const other: SectionId = id === 'world' ? 'africa' : 'world'
+        const ids: SectionId[] = order.includes(other) ? [id, other] : [id]
+        const blocks: Record<'world' | 'africa', Block> = { world, africa }
+        const pick = (x: SectionId) => blocks[x as 'world' | 'africa']
+        if (!ids.some((x) => pick(x).feature.length || pick(x).rest.length)) return null
+        if (ids.length === 1) {
+          return (
+            <div className="wrap mt-12 md:mt-16">
+              <Column id={ids[0]} block={pick(ids[0])} />
+            </div>
+          )
+        }
+        return (
+          <div className="wrap mt-12 grid gap-x-10 gap-y-12 md:mt-16 md:grid-cols-2">
+            <Column id={ids[0]} block={pick(ids[0])} />
+            <Column id={ids[1]} block={pick(ids[1])} />
+          </div>
+        )
+      }
+      case 'tech':
+        if (!tech.rest.length) return null
+        return (
+          <section aria-labelledby="home-tech" className="wrap mt-12 md:mt-16">
+            <SectionHeading {...heading('tech')} />
+            <CardGrid items={tech.rest} />
+          </section>
+        )
+      case 'life':
+        if (!life.rest.length) return null
+        return (
+          <section aria-labelledby="home-life" className="wrap mt-12 md:mt-16">
+            <SectionHeading {...heading('life')} />
+            <CardGrid items={life.rest} />
+          </section>
+        )
+      case 'opinion':
+        if (!opinion.rest.length) return null
+        return (
+          <section aria-labelledby="home-opinion" className="mt-12 bg-wash py-10 md:mt-16 md:py-12">
+            <div className="wrap">
+              <SectionHeading {...heading('opinion')} />
+              <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-3">
+                {opinion.rest.map((item) => (
+                  <li key={item.id} className="group relative border-l-4 border-brand bg-paper p-5">
+                    <h3 className="text-lg font-extrabold leading-[1.22] tracking-[-0.01em] text-balance">
+                      <Link to={`/story/${item.id}`} className="decoration-brand decoration-2 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] group-hover:underline">
+                        {item.title}
+                      </Link>
+                    </h3>
+                    {item.summary && <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-body">{item.summary}</p>}
+                    <p className="mt-3 text-[12.5px] text-muted">
+                      {item.author && <span className="font-bold text-ink">{item.author} · </span>}
+                      <span className="font-extrabold uppercase tracking-[0.04em] text-brand">{publisherName(item.sourceId)}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )
+      default:
+        return null
+    }
+  }
 
   return (
     <div className="pt-6 md:pt-8">
@@ -211,146 +412,13 @@ export default function Home() {
       {/* Lotto results beside the soccer fixtures and scores */}
       <FrontBoard className="wrap mt-10 md:mt-12" />
 
-      {/* Elections update: tinted band after the headlines */}
-      {elections.feature[0] && (
-        <section aria-labelledby="home-elections" className="mt-10 border-y border-brand/20 bg-brand-tint py-9 md:mt-12 md:py-11">
-          <div className="wrap">
-            <SectionHeading id="home-elections" title="Elections update" to="/section/elections" moreLabel="See all">
-              {status.kind === 'live' && (
-                <span className="mr-auto hidden items-center gap-2 text-[12.5px] font-extrabold uppercase tracking-[0.06em] text-brand sm:inline-flex">
-                  <span className="live-dot size-2 rounded-full bg-brand [--pulse-color:var(--color-brand)]" aria-hidden="true" />
-                  Live
-                </span>
-              )}
-            </SectionHeading>
-            <div className="grid items-start gap-x-8 gap-y-7 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <StoryCard item={elections.feature[0]} size="lg" summary />
-              </div>
-              <ul className="grid gap-x-8 border-t border-brand/20 sm:grid-cols-2 lg:col-span-7">
-                {elections.rest.map((item) => (
-                  <li key={item.id} className="border-b border-brand/20 py-3.5">
-                    <StoryHeadline item={item} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <AdSlot id="home" at="elections" className="wrap mt-10 md:mt-12" />
-
-      {/* South Africa: feature + rows */}
-      {southAfrica.feature[0] && (
-        <section aria-labelledby="home-south-africa" className="wrap mt-12 md:mt-16">
-          <SectionHeading {...heading('south-africa')} />
-          <div className="grid items-start gap-x-8 gap-y-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <StoryCard item={southAfrica.feature[0]} size="lg" summary />
-            </div>
-            <div className="lg:col-span-5">
-              <RowList items={southAfrica.rest} />
-            </div>
-          </div>
-        </section>
-      )}
-
-      {politics.rest.length > 0 && (
-        <section aria-labelledby="home-politics" className="wrap mt-12 md:mt-16">
-          <SectionHeading {...heading('politics')} />
-          <CardGrid items={politics.rest} />
-        </section>
-      )}
-
-      {/* Business: feature, headlines, rand rates */}
-      {business.feature[0] && (
-        <section aria-labelledby="home-business" className="wrap mt-12 md:mt-16">
-          <SectionHeading {...heading('business')} />
-          <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-12">
-            <div className="lg:col-span-5">
-              <StoryCard item={business.feature[0]} size="lg" summary />
-            </div>
-            <ul className="divide-y divide-line lg:col-span-4">
-              {business.rest.map((item) => (
-                <li key={item.id} className="py-3.5 first:pt-0">
-                  <StoryHeadline item={item} />
-                </li>
-              ))}
-            </ul>
-            <div className="lg:col-span-3">
-              <RandWatch />
-            </div>
-          </div>
-        </section>
-      )}
-
-      <AdSlot id="home" at="middle" className="wrap mt-12 md:mt-16" />
-
-      {/* Sport: full-bleed navy band */}
-      {sport.feature[0] && (
-        <section aria-labelledby="home-sport" className="on-dark dot-band mt-12 py-10 text-white md:mt-16 md:py-14">
-          <div className="wrap">
-            <SectionHeading {...heading('sport')} dark />
-            <div className="grid items-start gap-x-8 gap-y-8 lg:grid-cols-12">
-              <div className="lg:col-span-6">
-                <StoryCard item={sport.feature[0]} size="lg" summary dark />
-              </div>
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:gap-x-6 lg:col-span-6">
-                {sport.rest.map((item) => (
-                  <li key={item.id}>
-                    <StoryCard item={item} size="sm" dark />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* World and Africa side by side */}
-      <div className="wrap mt-12 grid gap-x-10 gap-y-12 md:mt-16 md:grid-cols-2">
-        <Column id="world" block={world} />
-        <Column id="africa" block={africa} />
-      </div>
-
-      {tech.rest.length > 0 && (
-        <section aria-labelledby="home-tech" className="wrap mt-12 md:mt-16">
-          <SectionHeading {...heading('tech')} />
-          <CardGrid items={tech.rest} />
-        </section>
-      )}
-
-      {life.rest.length > 0 && (
-        <section aria-labelledby="home-life" className="wrap mt-12 md:mt-16">
-          <SectionHeading {...heading('life')} />
-          <CardGrid items={life.rest} />
-        </section>
-      )}
-
-      {/* Opinions: text-led on a tinted band */}
-      {opinion.rest.length > 0 && (
-        <section aria-labelledby="home-opinion" className="mt-12 bg-wash py-10 md:mt-16 md:py-12">
-          <div className="wrap">
-            <SectionHeading {...heading('opinion')} />
-            <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-              {opinion.rest.map((item) => (
-                <li key={item.id} className="group relative border-l-4 border-brand bg-paper p-5">
-                  <h3 className="text-lg font-extrabold leading-[1.22] tracking-[-0.01em] text-balance">
-                    <Link to={`/story/${item.id}`} className="decoration-brand decoration-2 underline-offset-[3px] after:absolute after:inset-0 after:content-[''] group-hover:underline">
-                      {item.title}
-                    </Link>
-                  </h3>
-                  {item.summary && <p className="mt-2 line-clamp-3 text-[15px] leading-relaxed text-body">{item.summary}</p>}
-                  <p className="mt-3 text-[12.5px] text-muted">
-                    {item.author && <span className="font-bold text-ink">{item.author} · </span>}
-                    <span className="font-extrabold uppercase tracking-[0.04em] text-brand">{publisherName(item.sourceId)}</span>
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+      {/* The sections themselves, in the order the CMS has them on the homepage. */}
+      {entries.map((entry) =>
+        entry.kind === 'pair' ? (
+          <Fragment key={entry.ids.join('-')}>{sectionBody(entry.ids[0])}</Fragment>
+        ) : (
+          <Fragment key={entry.id}>{sectionBody(entry.id)}</Fragment>
+        ),
       )}
 
       <ListingsBand className="wrap mt-12 md:mt-16" />

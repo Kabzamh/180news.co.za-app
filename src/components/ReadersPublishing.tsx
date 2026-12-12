@@ -47,9 +47,11 @@ export function ReadersPublishing() {
             ? 'Checking what readers on other devices can see…'
             : readers.state === 'error'
               ? 'What readers on other devices see could not be checked just now.'
-              : readers.live === 0
-                ? 'Readers on other devices do not see any 180news articles yet.'
-                : `Readers on every device see ${count(readers.live, '180news article', '180news articles')}${readers.sentAt ? `, as sent on ${fullDate(readers.sentAt)}` : ''}.`}{' '}
+              : readers.live === 0 && readers.deskLive > 0
+                ? `Readers on every device see ${count(readers.deskLive, '180news story', '180news stories')} from the newsroom, live as the CMS publishes them.`
+                : readers.live === 0
+                  ? 'Readers on other devices do not see any 180news articles yet.'
+                  : `Readers on every device see ${count(readers.live, '180news article', '180news articles')}${readers.sentAt ? `, as sent on ${fullDate(readers.sentAt)}` : ''}.${readers.deskLive > 0 ? ` Plus ${count(readers.deskLive, 'story', 'stories')} live from the newsroom.` : ''}`}{' '}
           {readers.state !== 'loading' && (waiting > 0 ? `Waiting on this device: ${parts.join(', ')}.` : readers.live > 0 ? 'Nothing on this device is waiting to go to them.' : '')}
         </p>
         <p className="mt-2 max-w-[78ch] text-[14.5px] leading-relaxed text-body">

@@ -1,0 +1,331 @@
+/**
+ * The newsroom behind cms.180news.co.za.
+ *
+ * The CMS publishes to the Supabase newsroom, which serves a public homepage
+ * payload: every published story, the lead and headline placements, the
+ * section blocks, the adverts, the crawl line and the contact details. This
+ * module reads that payload and maps it into the shapes the app already uses,
+ * so a change on the desk reaches every reader without a site rebuild.
+ *
+ * The newsroom-public edge function is asked first (it also carries the
+ * section layout). When it cannot be reached, the same homepage payload is
+ * read straight from PostgREST with the public anon key — the layout only
+ * exists on the edge function, so it is dropped rather than guessed, and the
+ * articles, adverts and contact details still arrive.
+ */
+import type { Ad, AdSlotId, Article } from './control'
+import { SECTION_BY_ID, isListingSection } from './feed/sources'
+import type { SectionId } from './feed/types'
+
+/** Supabase project behind the newsroom (public endpoints only). */
+const PROJECT = 'javkaoplhtexqslyphqe'
+const EDGE = `https://${PROJECT}.supabase.co/functions/v1/newsroom-public`
+const REST = `https://${PROJECT}.supabase.co/rest/v1`
+/** The legacy anon key: a public credential by design, safe in browser code. */
+const ANON_KEY =
+  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphdmthb3BsaHRleHFzbHlwaHFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwNTIsImV4cCI6MjEwNTczMjA1Mn0.hQohGkYy6f6UcYd8oNuaU29iRfxljrF0zDG5xqJSXEM'
+/** Where the CMS serves its own images from; some stories store root-relative paths. */
+const CMS_ORIGIN = 'https://cms.180news.co.za'
+
+const FETCH_TIMEOUT_MS = 9_000
+const LAYOUT_TIMEOUT_MS = 6_000
+/** Enough for the front page and every section block, without dragging the whole archive in. */
+const MAX_ARTICLES = 60
+
+const TITLE_MAX = 140
+const SUMMARY_MAX = 300
+const BODY_MAX = 20_000
+const AUTHOR_MAX = 60
+const TAG_MAX = 24
+const TAG_LIMIT = 5
+
+/** Everything the app takes from the newsroom in one read. */
+export interface NewsroomDesk {
+  /** Published stories, newest first, in the app's own article shape. */
+  articles: Article[]
+  /** Front-page section order and visibility as the CMS has it, when available. */
+  layout: SectionId[] | null
+  /** Adverts by slot; the CMS's copy wins over the one held on this device. */
+  ads: Partial<Record<AdSlotId, Ad>>
+  /** The CMS's master switch for every advert. */
+  adsEnabled: boolean
+  contact: { email?: string; phone?: string; ads_phone?: string }
+  /** The line the CMS runs at the head of the crawl. */
+  crawlMessage: string | null
+}
+
+function timeoutSignal(ms: number): AbortSignal {
+  if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms)
+  const controller = new AbortController()
+  setTimeout(() => controller.abort(), ms)
+  return controller.signal
+}
+
+const text = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '')
+
+/** Root-relative CMS image paths become absolute; anything else is kept only as http(s). */
+function absoluteImage(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const url = value.trim()
+  if (!url) return undefined
+  if (/^https?:\/\//i.test(url)) return url
+  if (url.startsWith('/')) return `${CMS_ORIGIN}${url}`
+  return undefined
+}
+
+function cleanUrl(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  let raw = value.trim()
+  if (!raw) return ''
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) raw = `https://${raw}`
+  return /^https?:\/\//i.test(raw) ? raw : ''
+}
+
+function cleanTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const out: string[] = []
+  for (const entry of value) {
+    if (typeof entry !== 'string') continue
+    const tag = entry.replace(/[#/\\?%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, TAG_MAX)
+    if (tag && !out.some((t) => t.toLowerCase() === tag.toLowerCase())) out.push(tag)
+    if (out.length >= TAG_LIMIT) break
+  }
+  return out
+}
+
+function parseTime(value: unknown): number | null {
+  if (typeof value !== 'string' || !value) return null
+  const parsed = Date.parse(value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
+/** YouTube and Facebook addresses ride along as links; the story page embeds them. */
+function cleanLinks(media: unknown, extra: unknown): string[] {
+  const out: string[] = []
+  const add = (value: unknown) => {
+    const url = cleanUrl(value)
+    if (url && /(?:youtube\.com|youtu\.be|facebook\.com|fb\.watch)/i.test(url) && !out.includes(url)) out.push(url)
+  }
+  if (Array.isArray(media)) {
+    for (const clip of media) {
+      if (!clip || typeof clip !== 'object' || Array.isArray(clip)) continue
+      const item = clip as Record<string, unknown>
+      const id = typeof item.youtube_id === 'string' ? item.youtube_id : typeof item.youtubeId === 'string' ? item.youtubeId : ''
+      if (id) add(`https://www.youtube.com/watch?v=${id}`)
+      else add(item.url)
+    }
+  }
+  if (Array.isArray(extra)) for (const entry of extra) add(entry)
+  return out
+}
+
+/**
+ * One published newsroom story in the shape the rest of the app lists and
+ * opens. The id keeps the `my-` prefix every reader-article carries, so the
+ * story page, search, saved stories and the export flow all treat it exactly
+ * like an article written on the desk — which, from the reader's side, it is.
+ */
+export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const numericId = typeof r.id === 'number' && Number.isSafeInteger(r.id) ? r.id : null
+  const title = text(r.headline, TITLE_MAX)
+  const body = text(r.body, BODY_MAX) || text(r.summary, BODY_MAX)
+  if (!numericId || numericId < 1 || !title || !body) return null
+
+  const section = typeof r.section === 'string' ? r.section : ''
+  if (!Object.prototype.hasOwnProperty.call(SECTION_BY_ID, section)) return null
+
+  const published = parseTime(r.publish_at)
+  if (published !== null && published > now + 60_000) return null
+
+  const createdAt = parseTime(r.created_at) ?? published ?? now
+  const image = absoluteImage(r.image_url)
+  const links = cleanLinks(r.media, r.links)
+  const tags = cleanTags(r.tags)
+  const placement = typeof r.placement === 'string' ? r.placement : ''
+
+  return {
+    id: `my-cms${numericId}`,
+    title,
+    summary: text(r.summary, SUMMARY_MAX),
+    body,
+    author: text(r.author_name, AUTHOR_MAX) || '180news Newsroom',
+    section: section as SectionId,
+    ...(image ? { image } : {}),
+    ...(links.length ? { links } : {}),
+    ...(tags.length ? { tags } : {}),
+    createdAt,
+    updatedAt: parseTime(r.updated_at) ?? createdAt,
+    hidden: false,
+    pinned: placement === 'main',
+    headline: placement === 'headline',
+    fromNewsroom: true,
+  }
+}
+
+/** Where an advert sits in the app, by the position the CMS files it under. */
+function adTarget(position: string, slot: string): { id: AdSlotId; position: Ad['position'] } | null {
+  if (position === 'leaderboard') return { id: 'banner', position: 'abovemenu' }
+  if (position === 'mid') return { id: 'home', position: 'middle' }
+  if (position === 'bottom') return { id: 'home', position: 'bottom' }
+  if (position === 'top') return { id: 'home', position: 'top' }
+  if (position === 'sidebar' || slot === 'sidebar') return { id: 'article', position: 'below' }
+  if (slot === 'top') return { id: 'header', position: 'header' }
+  if (slot === 'mid') return { id: 'home', position: 'middle' }
+  if (slot === 'bottom') return { id: 'home', position: 'bottom' }
+  if (slot === 'article') return { id: 'article', position: 'inline' }
+  return null
+}
+
+/** The CMS's enabled adverts, one per app slot; the largest wins a contested slot. */
+export function mapNewsroomAds(raw: unknown): Partial<Record<AdSlotId, Ad>> {
+  const out: Partial<Record<AdSlotId, Ad>> = {}
+  if (!Array.isArray(raw)) return out
+  const area = (ad: Ad) => (ad.w ?? 0) * (ad.h ?? 0)
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const r = entry as Record<string, unknown>
+    if (r.enabled !== true) continue
+    const image = absoluteImage(r.image_url)
+    if (!image) continue
+    const target = adTarget(text(r.position, 24), text(r.slot, 24))
+    if (!target) continue
+    const ad: Ad = {
+      enabled: true,
+      position: target.position,
+      image,
+      ...(typeof r.width === 'number' && r.width > 0 ? { w: r.width } : {}),
+      ...(typeof r.height === 'number' && r.height > 0 ? { h: r.height } : {}),
+      name: text(r.advertiser, 80) || text(r.slot_name, 80) || 'Advertisement',
+      url: cleanUrl(r.link_url),
+    }
+    const held = out[target.id]
+    if (!held || area(ad) > area(held)) out[target.id] = { ...ad, position: held ? held.position : ad.position }
+  }
+  return out
+}
+
+/** The CMS's front-page section order; anything the app does not know is ignored. */
+export function mapNewsroomLayout(raw: unknown): SectionId[] | null {
+  if (!Array.isArray(raw)) return null
+  const out: SectionId[] = []
+  for (const entry of raw) {
+    if (typeof entry !== 'string') continue
+    if (!Object.prototype.hasOwnProperty.call(SECTION_BY_ID, entry)) continue
+    if (isListingSection(entry)) continue
+    const id = entry as SectionId
+    if (!out.includes(id)) out.push(id)
+  }
+  return out.length ? out : null
+}
+
+function collectArticles(payload: Record<string, unknown>): Article[] {
+  const found: unknown[] = []
+  const push = (value: unknown) => {
+    if (value) found.push(value)
+  }
+  push(payload.lead)
+  if (Array.isArray(payload.headlines)) for (const entry of payload.headlines) push(entry)
+  if (Array.isArray(payload.latest)) for (const entry of payload.latest) push(entry)
+  if (Array.isArray(payload.sections)) {
+    for (const block of payload.sections) {
+      if (block && typeof block === 'object' && Array.isArray((block as Record<string, unknown>).stories)) {
+        for (const story of (block as Record<string, unknown>).stories as unknown[]) push(story)
+      }
+    }
+  }
+  const seen = new Set<string>()
+  const out: Article[] = []
+  for (const raw of found) {
+    const article = mapNewsroomArticle(raw)
+    if (!article || seen.has(article.id)) continue
+    seen.add(article.id)
+    out.push(article)
+  }
+  out.sort((a, b) => (b.publishAt ?? b.createdAt) - (a.publishAt ?? a.createdAt))
+  return out.slice(0, MAX_ARTICLES)
+}
+
+async function fetchJson(url: string, init: RequestInit, timeoutMs: number): Promise<unknown> {
+  const res = await fetch(url, { ...init, signal: timeoutSignal(timeoutMs), headers: { Accept: 'application/json', ...(init.headers ?? {}) } })
+  if (!res.ok) throw new Error(`Newsroom responded ${res.status}`)
+  const type = res.headers.get('content-type') ?? ''
+  if (!type.includes('json')) throw new Error('Newsroom responded something else')
+  return res.json()
+}
+
+/** The full homepage payload: edge function first, PostgREST with the anon key second. */
+async function fetchHomepage(): Promise<Record<string, unknown> | null> {
+  try {
+    const data = await fetchJson(`${EDGE}?resource=homepage`, { cache: 'no-store' }, FETCH_TIMEOUT_MS)
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data as Record<string, unknown>
+  } catch {
+    /* fall through to the direct read */
+  }
+  try {
+    const data = await fetchJson(
+      `${REST}/rpc/newsroom_public_homepage`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON_KEY }, body: '{}' },
+      FETCH_TIMEOUT_MS,
+    )
+    if (data && typeof data === 'object' && !Array.isArray(data)) return data as Record<string, unknown>
+  } catch {
+    /* the newsroom is unreachable: the app carries on with its own sources */
+  }
+  return null
+}
+
+/** The section order the CMS has set. Only the edge function serves it. */
+async function fetchLayout(): Promise<SectionId[] | null> {
+  try {
+    const data = await fetchJson(`${EDGE}?resource=homepage-layout`, { cache: 'no-store' }, LAYOUT_TIMEOUT_MS)
+    return mapNewsroomLayout(data)
+  } catch {
+    return null
+  }
+}
+
+/** Read everything the app takes from the newsroom, or null when it is unreachable. */
+export async function loadNewsroom(): Promise<NewsroomDesk | null> {
+  const [payload, layout] = await Promise.all([fetchHomepage(), fetchLayout()])
+  if (!payload) return null
+
+  const adsEnabled = payload.ads_enabled === true
+  const contact =
+    payload.contact && typeof payload.contact === 'object' && !Array.isArray(payload.contact)
+      ? (payload.contact as Record<string, unknown>)
+      : {}
+  const crawl = payload.crawl && typeof payload.crawl === 'object' && !Array.isArray(payload.crawl) ? (payload.crawl as Record<string, unknown>) : {}
+
+  return {
+    articles: collectArticles(payload),
+    layout,
+    ads: mapNewsroomAds(payload.ads),
+    adsEnabled,
+    contact: {
+      ...(text(contact.email, 120) ? { email: text(contact.email, 120) } : {}),
+      ...(text(contact.phone, 30) ? { phone: text(contact.phone, 30) } : {}),
+      ...(text(contact.ads_phone, 30) ? { ads_phone: text(contact.ads_phone, 30) } : {}),
+    },
+    crawlMessage: typeof crawl.message === 'string' && crawl.message.trim() ? crawl.message.trim() : null,
+  }
+}
+
+/** Counted once per story per session, so the CMS's analytics sees real reads. */
+const counted = new Set<string>()
+
+export function trackNewsroomView(item: string | undefined, path: string): void {
+  const match = item ? /^my-cms(\d+)$/.exec(item) : null
+  if (!match || counted.has(item as string)) return
+  counted.add(item as string)
+  void fetch(`${REST}/rpc/newsroom_track`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+    body: JSON.stringify({ p_article_id: Number(match[1]), p_path: path, p_kind: 'view' }),
+    keepalive: true,
+    signal: AbortSignal.timeout ? AbortSignal.timeout(4_000) : undefined,
+  }).catch(() => {
+    /* a missed count is not worth troubling the reader */
+  })
+}

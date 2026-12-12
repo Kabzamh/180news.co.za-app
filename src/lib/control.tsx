@@ -4,6 +4,8 @@ import { OWN_SOURCE, PUBLISHERS, SECTIONS, SECTION_BY_ID, isListingSection } fro
 import type { Listing, MediaRef, NewsItem, SectionDef, SectionId } from './feed/types'
 import { cleanLinks } from './links'
 import { MEDIA_LIMITS, clearAllMedia, deleteMedia, isMediaId, sweepMedia } from './media'
+import { loadNewsroom } from './newsroom'
+import type { NewsroomDesk } from './newsroom'
 
 /**
  * Owner controls and reader-written articles.
@@ -73,6 +75,8 @@ export interface Article {
   pinned: boolean
   /** Shown in the headline news at the top of the front page. */
   headline: boolean
+  /** Read from the newsroom behind cms.180news.co.za rather than written here. */
+  fromNewsroom?: true
 }
 
 export type ArticleInput = Pick<Article, 'title' | 'summary' | 'body' | 'author' | 'section' | 'image' | 'media' | 'links' | 'tags' | 'publishAt' | 'listing'> &
@@ -443,6 +447,8 @@ export interface ReadersStatus {
   state: 'loading' | 'ready' | 'error'
   /** Articles all readers see now, and when that set was sent. */
   live: number
+  /** Stories readers see because the newsroom serves them, independent of this device. */
+  deskLive: number
   sentAt: number | null
   /** What a site update sent from this device would change for them. */
   added: number
@@ -531,8 +537,14 @@ export function ControlProvider({ children }: { children: ReactNode }) {
   const articlesRef = useRef(articles)
   const adsRef = useRef(ads)
 
-  // The articles that ship with the site, and the ones among them this device has deleted since.
-  const [site, setSite] = useState<{ state: ReadersStatus['state']; articles: Article[]; sentAt: number | null }>({ state: 'loading', articles: [], sentAt: null })
+  // The articles that ship with the site, the newsroom read behind cms.180news.co.za,
+  // and the ones among them this device has deleted since.
+  const [site, setSite] = useState<{ state: ReadersStatus['state']; articles: Article[]; sentAt: number | null; desk: NewsroomDesk | null }>({
+    state: 'loading',
+    articles: [],
+    sentAt: null,
+    desk: null,
+  })
   const [removed, setRemoved] = useState<string[]>(() => {
     const stored = readJson(REMOVED_KEY)
     return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : []
@@ -550,42 +562,71 @@ export function ControlProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    // The front page waits for this small file, so a stalled connection must not hold it up for long.
+    // The front page waits for its own articles and the newsroom read, so a stalled
+    // connection must not hold it up for long. The two are asked in parallel: the
+    // newsroom answers from the edge function or straight from PostgREST, whichever
+    // is up, and the file ships with the site as the fallback either way.
     const giveUp = new AbortController()
-    const timer = window.setTimeout(() => giveUp.abort(), 5000)
-    fetch(PUBLISHED_URL, { cache: 'no-cache', signal: giveUp.signal })
+    const timer = window.setTimeout(() => giveUp.abort(), 8_000)
+    const file = fetch(PUBLISHED_URL, { cache: 'no-cache', signal: giveUp.signal })
       .then((res) => (res.ok && (res.headers.get('content-type') ?? '').includes('json') ? res.json() : Promise.reject(new Error('unavailable'))))
-      .then((data: unknown) => {
-        if (cancelled) return
-        const file = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
-        const sent = typeof file.exportedAt === 'string' ? Date.parse(file.exportedAt) : NaN
-        const list = cleanArticles(file.articles).map(forReaders)
-        setSite({ state: 'ready', articles: list, sentAt: Number.isNaN(sent) ? null : sent })
-        // A deletion is finished once the site no longer carries the article.
-        const still = removedRef.current.filter((id) => list.some((a) => a.id === id))
-        if (still.length !== removedRef.current.length) commitRemoved(still)
-      })
-      .catch(() => {
-        if (!cancelled) setSite((prev) => ({ ...prev, state: 'error' }))
-      })
-      .finally(() => window.clearTimeout(timer))
+      .catch(() => null)
+    const newsroom = loadNewsroom().catch(() => null)
+    void Promise.all([file, newsroom]).then(([data, desk]) => {
+      if (cancelled) return
+      const record = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>
+      const sent = typeof record.exportedAt === 'string' ? Date.parse(record.exportedAt) : NaN
+      const list = data ? cleanArticles(record.articles).map(forReaders) : []
+      setSite({ state: data || desk ? 'ready' : 'error', articles: list, sentAt: Number.isNaN(sent) ? null : sent, desk })
+      // A deletion is finished once the site no longer carries the article.
+      const still = removedRef.current.filter((id) => list.some((a) => a.id === id))
+      if (still.length !== removedRef.current.length) commitRemoved(still)
+    })
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
   }, [commitRemoved])
 
-  // What the app shows: this device's articles, and the site's own wherever this device holds no copy.
+  // What the app shows: this device's articles, the site's own wherever this device
+  // holds no copy, and the newsroom's published stories behind both.
   const shownArticles = useMemo(() => {
+    const titleKey = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, '')
     const here = new Set(articles.map((a) => a.id))
+    const titles = new Set(articles.map((a) => titleKey(a.title)))
     // Only one article leads the front page: one chosen on this device comes before the site's.
     const leads = articles.some((a) => a.pinned && !a.hidden && (a.publishAt ?? 0) <= liveAt)
-    const fromSite = site.articles.filter((a) => !here.has(a.id) && !removed.includes(a.id)).map((a) => (leads && a.pinned ? { ...a, pinned: false } : a))
-    return fromSite.length ? [...articles, ...fromSite] : articles
-  }, [articles, site.articles, removed, liveAt])
+    const fromSite = site.articles
+      .filter((a) => !here.has(a.id) && !titles.has(titleKey(a.title)) && !removed.includes(a.id))
+      .map((a) => (leads && a.pinned ? { ...a, pinned: false } : a))
+    const base = fromSite.length ? [...articles, ...fromSite] : articles
+    const deskArticles = site.desk?.articles ?? []
+    if (!deskArticles.length) return base
+    const taken = new Set(base.map((a) => a.id))
+    const seenTitles = new Set(base.map((a) => titleKey(a.title)))
+    let pinnedTaken = base.some((a) => a.pinned)
+    const fromDesk: Article[] = []
+    for (const article of deskArticles) {
+      const key = titleKey(article.title)
+      if (taken.has(article.id) || seenTitles.has(key) || removed.includes(article.id)) continue
+      taken.add(article.id)
+      seenTitles.add(key)
+      // One lead on the front page: a device's choice first, then the newsroom's.
+      if (article.pinned && (leads || pinnedTaken)) fromDesk.push({ ...article, pinned: false })
+      else {
+        if (article.pinned) pinnedTaken = true
+        fromDesk.push(article)
+      }
+    }
+    return fromDesk.length ? [...base, ...fromDesk] : base
+  }, [articles, site.articles, site.desk, removed, liveAt])
 
-  // What a site update would carry to all readers: everything live here. Hidden and still-scheduled articles stay behind.
-  const outgoing = useMemo(() => shownArticles.filter((a) => !a.hidden && (a.publishAt ?? 0) <= liveAt).map(forReaders), [shownArticles, liveAt])
+  // What a site update would carry to all readers: everything live here. Hidden and still-scheduled
+  // articles stay behind, and the newsroom's own stories reach readers on their own.
+  const outgoing = useMemo(
+    () => shownArticles.filter((a) => !a.fromNewsroom && !a.hidden && (a.publishAt ?? 0) <= liveAt).map(forReaders),
+    [shownArticles, liveAt],
+  )
 
   const readers = useMemo<ReadersStatus>(() => {
     const current = new Map(site.articles.map((a) => [a.id, a]))
@@ -594,6 +635,7 @@ export function ControlProvider({ children }: { children: ReactNode }) {
     return {
       state: site.state,
       live: site.articles.length,
+      deskLive: site.desk?.articles.length ?? 0,
       sentAt: site.sentAt,
       added: outgoing.filter((a) => !current.has(a.id)).length,
       changed: outgoing.filter((a) => {
@@ -808,11 +850,46 @@ export function ControlProvider({ children }: { children: ReactNode }) {
     [commitArticles, commitSettings, commitAds],
   )
 
-  const sections = useMemo(() => SECTIONS.filter((s) => !settings.hiddenSections.includes(s.id)), [settings.hiddenSections])
+  // The newsroom's own copy of what the public site should show wins over this
+  // device's settings: contact details, the crawl line and the advert switch are
+  // the CMS's to set, while everything kept on this device still applies.
+  const publicSettings = useMemo<Settings>(() => {
+    const desk = site.desk
+    if (!desk) return settings
+    const rank = desk.layout ? new Set(desk.layout) : null
+    return {
+      ...settings,
+      // A section the CMS keeps off its homepage stays off here too.
+      ...(rank
+        ? { hiddenSections: SECTIONS.filter((s) => !isListingSection(s.id) && !rank.has(s.id)).map((s) => s.id) }
+        : {}),
+      ...(desk.contact.email ? { email: desk.contact.email } : {}),
+      ...(desk.contact.phone ? { phone: desk.contact.phone } : {}),
+      ...(desk.contact.ads_phone ? { adPhone: desk.contact.ads_phone } : {}),
+      ...(desk.crawlMessage ? { crawlMessage: desk.crawlMessage } : {}),
+      adsOn: settings.adsOn && desk.adsEnabled,
+    }
+  }, [settings, site.desk])
+
+  // The CMS's adverts fill their slots; a slot it has not sold falls back to this device's.
+  const publicAds = useMemo<Record<AdSlotId, Ad>>(() => (site.desk ? { ...ads, ...site.desk.ads } : ads), [ads, site.desk])
+
+  const sections = useMemo(() => {
+    const visible = SECTIONS.filter((s) => !publicSettings.hiddenSections.includes(s.id))
+    const layout = site.desk?.layout
+    if (!layout) return visible
+    // The CMS's homepage layout also decides the order the sections appear in.
+    const rank = new Map(layout.map((id, index) => [id, index]))
+    const ordered = visible
+      .filter((s) => rank.has(s.id))
+      .sort((a, b) => (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0))
+    const listings = visible.filter((s) => isListingSection(s.id))
+    return [...ordered, ...listings]
+  }, [publicSettings.hiddenSections, site.desk])
 
   const value = useMemo<ControlValue>(
-    () => ({ settings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, ads, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData }),
-    [settings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, ads, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData],
+    () => ({ settings: publicSettings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, ads: publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData }),
+    [publicSettings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData],
   )
 
   return <ControlContext.Provider value={value}>{children}</ControlContext.Provider>

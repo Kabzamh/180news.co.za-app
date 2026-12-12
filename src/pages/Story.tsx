@@ -17,6 +17,7 @@ import type { NewsItem } from '../lib/feed/types'
 import { fullDate, timeAgo } from '../lib/format'
 import { isCurrent, sortListings } from '../lib/listings'
 import { useNews } from '../lib/news/store'
+import { trackNewsroomView } from '../lib/newsroom'
 import { useSaved } from '../lib/saved'
 
 export default function Story() {
@@ -273,6 +274,10 @@ function OwnArticle({ item }: { item: NewsItem }) {
 
 function StoryView({ item, notice }: { item: NewsItem; notice?: string }) {
   useTitle(item.title)
+  // A story from the newsroom counts its read back at the CMS, once per session.
+  useEffect(() => {
+    trackNewsroomView(item.id, `/story/${item.id}`)
+  }, [item.id])
   const { bySection, all, now } = useNews()
   const publisher = PUBLISHERS[item.sourceId] ?? LISTING_SOURCE_BY_ID[item.sourceId]
   const source = publisherName(item.sourceId)

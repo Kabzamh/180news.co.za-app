@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/published.mjs && npm run build:api && tsc -b && vite build",
+    "build": "node scripts/published.mjs && node scripts/sitemap.mjs && npm run build:api && tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "build:api": "esbuild src/server/feed.ts src/server/listings.ts src/server/board.ts --bundle --platform=node --format=esm --target=node20 --outdir=api --log-level=warning",

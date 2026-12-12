@@ -240,6 +240,10 @@ function collectArticles(payload: Record<string, unknown>): Article[] {
   for (const raw of found) {
     const article = mapNewsroomArticle(raw)
     if (!article || seen.has(article.id)) continue
+    // The payload's lead fronts the app's front page. The app's single-lead rule
+    // still lets a reader's own pinned article win on their device, but without
+    // one the CMS's choice leads for everyone.
+    if (raw === payload.lead) article.pinned = true
     seen.add(article.id)
     out.push(article)
   }

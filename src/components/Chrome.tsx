@@ -159,11 +159,6 @@ export function Footer() {
                 </a>
               </li>
             ))}
-            <li>
-              <Link to="/api" className={link}>
-                180news API
-              </Link>
-            </li>
           </ul>
         </nav>
 

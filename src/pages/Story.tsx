@@ -132,6 +132,16 @@ function ShareRow({ item }: { item: NewsItem }) {
           </a>
         </li>
         <li>
+          <a href={`https://t.me/share/url?url=${url}&text=${text}`} target="_blank" rel="noopener noreferrer" className={pill}>
+            Telegram
+          </a>
+        </li>
+        <li>
+          <a href={`mailto:?subject=${text}&body=${url}`} className={pill}>
+            Email
+          </a>
+        </li>
+        <li>
           <button type="button" onClick={copy} className={pill}>
             {copied ? <Check size={16} strokeWidth={2.6} className="text-brand" aria-hidden="true" /> : <Link2 size={16} strokeWidth={2.3} aria-hidden="true" />}
             {copied ? 'Link copied' : 'Copy link'}
@@ -409,11 +419,13 @@ function StoryView({ item, notice }: { item: NewsItem; notice?: string }) {
                   </p>
                 )}
               </div>
-
-              <div className="mt-8">
-                <ShareRow item={item} />
-              </div>
             </>
+          )}
+
+          {!notice && (
+            <div className="mt-8">
+              <ShareRow item={item} />
+            </div>
           )}
 
           {publisher && (

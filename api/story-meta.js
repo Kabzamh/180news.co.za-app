@@ -1126,11 +1126,18 @@ async function handler(req, res) {
       res.end(JSON.stringify({ error: "Method not allowed" }));
       return;
     }
+    const fromQuery = typeof req.query?.id === "string" ? req.query.id : "";
+    let parsed = "";
+    let pathname = "/";
     try {
-      id = new URL(req.url ?? "/", "http://localhost").searchParams.get("id") ?? "";
+      const target = new URL(req.url ?? "/", "http://localhost");
+      parsed = target.searchParams.get("id") ?? "";
+      pathname = target.pathname;
     } catch {
-      id = "";
+      parsed = "";
     }
+    const fromPath = /^\/api\/story-meta\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)?.[1] ?? "";
+    id = fromQuery || parsed || fromPath;
     if (!ID_PATTERN.test(id)) id = "";
     const hostHeader = typeof req.headers?.host === "string" ? req.headers.host : "";
     const origin = HOST_PATTERN.test(hostHeader) ? `https://${hostHeader}` : SITE;

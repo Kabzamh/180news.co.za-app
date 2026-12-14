@@ -19,6 +19,7 @@ import { loadNewsroom } from '../lib/newsroom'
 interface Req {
   url?: string
   method?: string
+  query?: Record<string, string | string[] | undefined>
   headers?: Record<string, string | string[] | undefined>
 }
 
@@ -130,11 +131,21 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       return
     }
 
+    // The id arrives three ways depending on how the request was routed:
+    // ?id= directly, /api/story-meta/:id after the story rewrite, or the
+    // search params of the original URL.
+    const fromQuery = typeof req.query?.id === 'string' ? req.query.id : ''
+    let parsed = ''
+    let pathname = '/'
     try {
-      id = new URL(req.url ?? '/', 'http://localhost').searchParams.get('id') ?? ''
+      const target = new URL(req.url ?? '/', 'http://localhost')
+      parsed = target.searchParams.get('id') ?? ''
+      pathname = target.pathname
     } catch {
-      id = ''
+      parsed = ''
     }
+    const fromPath = /^\/api\/story-meta\/([A-Za-z0-9_-]{1,64})$/.exec(pathname)?.[1] ?? ''
+    id = fromQuery || parsed || fromPath
     if (!ID_PATTERN.test(id)) id = ''
 
     const hostHeader = typeof req.headers?.host === 'string' ? req.headers.host : ''

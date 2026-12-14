@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/story/:id",
-      "destination": "/api/story-meta?id=:id"
+      "destination": "/api/story-meta/:id"
     },
     {
       "source": "/((?!api/).*)",

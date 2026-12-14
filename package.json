@@ -8,7 +8,7 @@
     "build": "node scripts/published.mjs && node scripts/sitemap.mjs && tsc -b && vite build && npm run build:api",
     "lint": "eslint .",
     "preview": "vite preview",
-    "build:api": "esbuild src/server/feed.ts src/server/listings.ts src/server/board.ts src/server/story-meta.ts --bundle --platform=node --format=esm --target=node20 --outdir=api --loader:.html=text --log-level=warning",
+    "build:api": "esbuild src/server/feed.ts src/server/listings.ts src/server/board.ts src/server/story-meta.ts --bundle --platform=node --format=esm --target=node20 --outdir=api --loader:.html=text --log-level=warning && node -e \"const f=require('fs');f.mkdirSync('api/story-meta',{recursive:true});f.copyFileSync('api/story-meta.js','api/story-meta/[id].js')\"",
     "snapshot": "esbuild scripts/snapshot.ts --bundle --platform=node --format=esm --target=node20 --outfile=node_modules/.tmp/snapshot.mjs --log-level=warning && node node_modules/.tmp/snapshot.mjs",
     "snapshot:listings": "esbuild scripts/listings-snapshot.ts --bundle --platform=node --format=esm --target=node20 --outfile=node_modules/.tmp/listings-snapshot.mjs --log-level=warning && node node_modules/.tmp/listings-snapshot.mjs",
     "snapshot:board": "esbuild scripts/board-snapshot.ts --bundle --platform=node --format=esm --target=node20 --outfile=node_modules/.tmp/board-snapshot.mjs --log-level=warning && node node_modules/.tmp/board-snapshot.mjs"

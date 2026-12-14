@@ -375,3 +375,77 @@ export async function subscribeNewsletter(email: string): Promise<SubscribeResul
     return 'error'
   }
 }
+
+
+/** A reader's comment as the newsroom serves it for a story page. */
+export interface ArticleComment {
+  id: number
+  name: string
+  body: string
+  created_at: string
+}
+
+/** Approved comments for a newsroom story, newest first; [] when unreachable. */
+export async function fetchArticleComments(articleId: number | string): Promise<ArticleComment[]> {
+  try {
+    const res = await fetch(`${EDGE}?resource=comments&id=${encodeURIComponent(String(articleId))}`, {
+      headers: { Accept: 'application/json' },
+      signal: timeoutSignal(REST_TIMEOUT_MS),
+    })
+    if (!res.ok) return []
+    const data: unknown = await res.json()
+    if (!Array.isArray(data)) return []
+    const out: ArticleComment[] = []
+    for (const raw of data) {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue
+      const row = raw as Record<string, unknown>
+      const id = typeof row.id === 'number' ? row.id : null
+      const name = typeof row.name === 'string' ? row.name.trim() : ''
+      const body = typeof row.body === 'string' ? row.body.trim() : ''
+      const created = typeof row.created_at === 'string' ? row.created_at : ''
+      if (!id || !name || !body || !created) continue
+      out.push({ id, name, body, created_at: created })
+    }
+    out.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    return out
+  } catch {
+    return []
+  }
+}
+
+/** Outcome of posting a comment: held for moderation, live, or an error to show. */
+export type CommentSubmitResult = 'approved' | 'pending' | { error: string }
+
+/**
+ * Send a reader comment to the newsroom. The CMS's comment settings decide
+ * whether it goes straight live or waits in the moderation queue — this
+ * only reports back what happened so the page can say the right thing.
+ */
+export async function postArticleComment(
+  articleId: number | string,
+  name: string,
+  body: string,
+): Promise<CommentSubmitResult> {
+  try {
+    const res = await fetch(`${EDGE}?resource=comment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ id: Number(articleId), name, body }),
+      signal: timeoutSignal(REST_TIMEOUT_MS),
+    })
+    const data: unknown = await res.json().catch(() => null)
+    if (res.ok && data && typeof data === 'object' && !Array.isArray(data)) {
+      const result = data as Record<string, unknown>
+      if (result.status === 'approved' || result.status === 'pending') return result.status
+      if (result.ok === true) return 'pending'
+    }
+    let message = 'Could not send your comment. Please try again shortly.'
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      const err = (data as Record<string, unknown>).error
+      if (typeof err === 'string' && err.trim()) message = err.trim()
+    }
+    return { error: message }
+  } catch {
+    return { error: 'Could not send your comment. Check your connection and try again.' }
+  }
+}

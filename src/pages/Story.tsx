@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify'
 import { Check, ChevronRight, Copy, ExternalLink, Eye, EyeOff, Link2, Pencil, Share2, Star } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AdSlot } from '../components/AdSlot'
 import { ArticleLinks } from '../components/LinkEmbeds'
@@ -18,7 +18,7 @@ import type { NewsItem } from '../lib/feed/types'
 import { fullDate, timeAgo } from '../lib/format'
 import { isCurrent, sortListings } from '../lib/listings'
 import { useNews } from '../lib/news/store'
-import { trackNewsroomView } from '../lib/newsroom'
+import { fetchArticleComments, postArticleComment, trackNewsroomView, type ArticleComment } from '../lib/newsroom'
 import { useSaved } from '../lib/saved'
 
 export default function Story() {
@@ -71,6 +71,162 @@ function Gone() {
         </Link>
       </div>
     </div>
+  )
+}
+
+/**
+ * Reader comments for a newsroom story: the approved ones on show, new ones
+ * posted to the newsroom where the CMS decides (hold setting) whether they
+ * go live or wait in the moderation queue. Only newsroom stories get this —
+ * feed stories have no row to hang a comment on.
+ */
+function CommentsSection({ item }: { item: NewsItem }) {
+  const numericId = /^my-cms(\d+)$/.exec(item.id)?.[1] ?? ''
+  const [rows, setRows] = useState<ArticleComment[] | null>(null)
+  const [name, setName] = useState('')
+  const [body, setBody] = useState('')
+  const [trap, setTrap] = useState('')
+  const [sending, setSending] = useState(false)
+  const [note, setNote] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null)
+  // One clock for the whole visit: relative times stay stable across renders.
+  const [now] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!numericId) return
+    let alive = true
+    void fetchArticleComments(numericId).then((list) => {
+      if (alive) setRows(list)
+    })
+    return () => {
+      alive = false
+    }
+  }, [numericId])
+
+  if (!numericId) return null
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault()
+    if (sending) return
+    const cleanName = name.trim()
+    const cleanBody = body.trim()
+    if (trap) {
+      // A bot filled the hidden field: look successful, send nothing.
+      setNote({ tone: 'ok', text: 'Thanks — your comment is awaiting moderation.' })
+      setBody('')
+      return
+    }
+    if (!cleanName) {
+      setNote({ tone: 'bad', text: 'Enter your name.' })
+      return
+    }
+    if (!cleanBody) {
+      setNote({ tone: 'bad', text: 'Write a comment.' })
+      return
+    }
+    if (cleanBody.length > 2000) {
+      setNote({ tone: 'bad', text: 'Comment is too long — 2000 characters maximum.' })
+      return
+    }
+    setSending(true)
+    setNote(null)
+    const result = await postArticleComment(numericId, cleanName, cleanBody)
+    setSending(false)
+    if (typeof result === 'string') {
+      setBody('')
+      if (result === 'approved') {
+        setNote({ tone: 'ok', text: 'Thanks — your comment is live.' })
+        setRows(await fetchArticleComments(numericId))
+      } else {
+        setNote({ tone: 'ok', text: 'Thanks — your comment will appear once the newsroom approves it.' })
+      }
+      return
+    }
+    setNote({ tone: 'bad', text: result.error })
+  }
+
+  return (
+    <section className="mt-10" aria-labelledby="story-comments">
+      <SectionHeading
+        id="story-comments"
+        title={rows && rows.length > 0 ? `Comments (${rows.length})` : 'Comments'}
+      />
+
+      {rows === null ? (
+        <p className="text-sm text-muted" role="status">
+          Loading comments…
+        </p>
+      ) : rows.length === 0 ? (
+        <p className="text-sm text-muted">No comments yet — be the first to weigh in.</p>
+      ) : (
+        <ul className="space-y-5">
+          {rows.map((c) => (
+            <li key={c.id} className="border-b border-line pb-5 last:border-0 last:pb-0">
+              <p className="text-sm">
+                <span className="font-bold text-ink">{c.name}</span>
+                <span className="text-muted"> · {timeAgo(Date.parse(c.created_at), now)}</span>
+              </p>
+              <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-body">{c.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={submit} className="relative mt-6 rounded-xl border border-line bg-paper p-4 sm:p-5">
+        <p className="text-sm font-bold text-ink">Leave a comment</p>
+        <label className="sr-only" htmlFor="comment-name">
+          Your name
+        </label>
+        <input
+          id="comment-name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={80}
+          placeholder="Your name"
+          autoComplete="name"
+          className="mt-3 h-11 w-full rounded-lg border border-line bg-white px-3.5 text-[15px] text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/25"
+        />
+        <label className="sr-only" htmlFor="comment-body">
+          Your comment
+        </label>
+        <textarea
+          id="comment-body"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          rows={4}
+          maxLength={2000}
+          placeholder="What do you think?"
+          className="mt-3 w-full resize-y rounded-lg border border-line bg-white px-3.5 py-2.5 text-[15px] leading-relaxed text-ink outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/25"
+        />
+        {/* Honeypot: people never see or focus this field; bots love it. */}
+        <input
+          value={trap}
+          onChange={(e) => setTrap(e.target.value)}
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          placeholder="Leave this empty"
+          className="absolute -left-[9999px] h-0 w-0 opacity-0"
+        />
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={sending}
+            className="inline-flex h-10 cursor-pointer items-center rounded-lg bg-navy px-4 text-sm font-bold text-white transition-colors hover:bg-navy-deep disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {sending ? 'Sending…' : 'Post comment'}
+          </button>
+          {note && (
+            <p
+              className={`text-sm font-semibold ${note.tone === 'ok' ? 'text-emerald-700' : 'text-red-600'}`}
+              role="status"
+            >
+              {note.text}
+            </p>
+          )}
+        </div>
+        <p className="mt-3 text-xs text-muted">Comments are read by the 180news newsroom before they appear publicly.</p>
+      </form>
+    </section>
   )
 }
 
@@ -427,6 +583,8 @@ function StoryView({ item, notice }: { item: NewsItem; notice?: string }) {
               <ShareRow item={item} />
             </div>
           )}
+
+          {!notice && <CommentsSection item={item} />}
 
           {publisher && (
             <p className="mt-4 border-t border-line pt-4 text-sm text-muted">

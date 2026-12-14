@@ -81,7 +81,17 @@ async function findStory(id: string, origin: string): Promise<StoryMeta | null> 
   return null
 }
 
-/** Swap the static tags for the story's own, and add the Twitter set. */
+/**
+ * Set one meta tag's content in place; the shell already carries the static
+ * set, and scrapers read the first occurrence, so a tag must never appear
+ * twice. A tag the shell lacks is added just before </head>.
+ */
+function setMeta(html: string, pattern: RegExp, tag: string, value: string): string {
+  if (pattern.test(html)) return html.replace(pattern, (_m, a: string, b: string) => `${a}${value}${b}`)
+  return html.replace('</head>', () => `    ${tag}\n  </head>`)
+}
+
+/** Swap the static tags for the story's own. */
 function withStoryMeta(html: string, id: string, meta: StoryMeta): string {
   const url = `${SITE}/story/${id}`
   const title = escapeAttr(`${meta.title} | 180news`)
@@ -89,17 +99,16 @@ function withStoryMeta(html: string, id: string, meta: StoryMeta): string {
   const image = escapeAttr(meta.image && /^https?:\/\//i.test(meta.image) ? meta.image : FALLBACK_IMAGE)
 
   let out = html.replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
-  out = out.replace(/(<meta property="og:title" content=")[^"]*(")/, (_m, a: string, b: string) => `${a}${title}${b}`)
-  out = out.replace(/(<meta property="og:description" content=")[^"]*(")/, (_m, a: string, b: string) => `${a}${description}${b}`)
-  out = out.replace(/(<meta property="og:image" content=")[^"]*(")/, (_m, a: string, b: string) => `${a}${image}${b}`)
-  out = out.replace(/(<meta property="og:type" content=")[^"]*(")/, (_m, a: string, b: string) => `${a}article${b}`)
-  const extra =
-    `    <meta property="og:url" content="${url}" />\n` +
-    `    <meta name="twitter:card" content="summary_large_image" />\n` +
-    `    <meta name="twitter:title" content="${title}" />\n` +
-    `    <meta name="twitter:description" content="${description}" />\n` +
-    `    <meta name="twitter:image" content="${image}" />`
-  return out.replace('</head>', () => `${extra}\n  </head>`)
+  out = setMeta(out, /(<meta property="og:title" content=")[^"]*(")/, `<meta property="og:title" content="${title}" />`, title)
+  out = setMeta(out, /(<meta property="og:description" content=")[^"]*(")/, `<meta property="og:description" content="${description}" />`, description)
+  out = setMeta(out, /(<meta property="og:image" content=")[^"]*(")/, `<meta property="og:image" content="${image}" />`, image)
+  out = setMeta(out, /(<meta property="og:type" content=")[^"]*(")/, '<meta property="og:type" content="article" />', 'article')
+  out = setMeta(out, /(<meta property="og:url" content=")[^"]*(")/, `<meta property="og:url" content="${url}" />`, url)
+  out = setMeta(out, /(<meta name="twitter:card" content=")[^"]*(")/, '<meta name="twitter:card" content="summary_large_image" />', 'summary_large_image')
+  out = setMeta(out, /(<meta name="twitter:title" content=")[^"]*(")/, `<meta name="twitter:title" content="${title}" />`, title)
+  out = setMeta(out, /(<meta name="twitter:description" content=")[^"]*(")/, `<meta name="twitter:description" content="${description}" />`, description)
+  out = setMeta(out, /(<meta name="twitter:image" content=")[^"]*(")/, `<meta name="twitter:image" content="${image}" />`, image)
+  return out
 }
 
 export default async function handler(req: Req, res: Res): Promise<void> {

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/s/:code",
+      "destination": "/api/short/:code"
+    },
+    {
       "source": "/story/:id",
       "destination": "/api/story-meta/:id"
     },

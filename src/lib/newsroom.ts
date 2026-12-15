@@ -295,6 +295,29 @@ async function fetchJson(url: string, init: RequestInit, timeoutMs: number): Pro
   return res.json()
 }
 
+/** Short /s/ link for sharing: mints (or reuses — the RPC is idempotent) a
+ * stable 6-character code through newsroom_short_mint, exactly like the public
+ * site's sharer. Whenever the newsroom is slow or unreachable the full story
+ * link comes back instead, so a share is never blocked by the shortener. */
+export async function shortArticleUrl(id: string, fallback: string): Promise<string> {
+  if (!id.startsWith('my-cms')) return fallback
+  try {
+    const code = await fetchJson(
+      `${REST}/rpc/newsroom_short_mint`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+        body: JSON.stringify({ p_article_id: id }),
+      },
+      6_000,
+    )
+    if (typeof code !== 'string' || !/^[A-Za-z0-9]{6}$/.test(code)) return fallback
+    return `https://www.180news.co.za/s/${code}`
+  } catch {
+    return fallback
+  }
+}
+
 /** The full homepage payload: PostgREST with the anon key first, edge function second. */
 async function fetchHomepage(): Promise<Record<string, unknown> | null> {
   try {

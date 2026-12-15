@@ -18,7 +18,11 @@ const ANON_KEY =
 
 const SITE = 'https://www.180news.co.za'
 const CODE_PATTERN = /^[A-Za-z0-9]{6}$/
-const RESOLVE_TIMEOUT_MS = 6_000
+// One retry rides out a cold database or a blip on the wire — the failure
+// mode that silently landed readers on the front page. Two attempts at four
+// seconds stay inside Vercel's function budget.
+const RESOLVE_TIMEOUT_MS = 4_000
+const RESOLVE_ATTEMPTS = 2
 
 interface Req {
   url?: string
@@ -77,25 +81,27 @@ export default async function handler(req: Req, res: Res): Promise<void> {
 
   let articleId = ''
   let answered = false // the lookup reached the database and returned
-  try {
-    const call = await fetch(`${REST}/rpc/newsroom_short_resolve`, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        apikey: ANON_KEY,
-        Authorization: `Bearer ${ANON_KEY}`,
-      },
-      body: JSON.stringify({ p_code: code }),
-      signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
-    })
-    if (call.ok) {
-      answered = true
-      const data: unknown = await call.json()
-      if (typeof data === 'string') articleId = data
+  for (let attempt = 0; attempt < RESOLVE_ATTEMPTS && !answered; attempt += 1) {
+    try {
+      const call = await fetch(`${REST}/rpc/newsroom_short_resolve`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          apikey: ANON_KEY,
+          Authorization: `Bearer ${ANON_KEY}`,
+        },
+        body: JSON.stringify({ p_code: code }),
+        signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS),
+      })
+      if (call.ok) {
+        answered = true
+        const data: unknown = await call.json()
+        if (typeof data === 'string') articleId = data
+      }
+    } catch {
+      /* upstream trouble: the loop retries, then we fall through */
     }
-  } catch {
-    /* upstream trouble: fall through to the graceful redirect */
   }
 
   if (articleId && /^[A-Za-z0-9_-]{1,64}$/.test(articleId)) {

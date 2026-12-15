@@ -4,7 +4,8 @@ var REST = `https://${PROJECT}.supabase.co/rest/v1`;
 var ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphdmthb3BsaHRleHFzbHlwaHFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwNTIsImV4cCI6MjEwNTczMjA1Mn0.hQohGkYy6f6UcYd8oNuaU29iRfxljrF0zDG5xqJSXEM";
 var SITE = "https://www.180news.co.za";
 var CODE_PATTERN = /^[A-Za-z0-9]{6}$/;
-var RESOLVE_TIMEOUT_MS = 6e3;
+var RESOLVE_TIMEOUT_MS = 4e3;
+var RESOLVE_ATTEMPTS = 2;
 function notFoundPage() {
   return `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -45,24 +46,26 @@ async function handler(req, res) {
   }
   let articleId = "";
   let answered = false;
-  try {
-    const call = await fetch(`${REST}/rpc/newsroom_short_resolve`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        apikey: ANON_KEY,
-        Authorization: `Bearer ${ANON_KEY}`
-      },
-      body: JSON.stringify({ p_code: code }),
-      signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS)
-    });
-    if (call.ok) {
-      answered = true;
-      const data = await call.json();
-      if (typeof data === "string") articleId = data;
+  for (let attempt = 0; attempt < RESOLVE_ATTEMPTS && !answered; attempt += 1) {
+    try {
+      const call = await fetch(`${REST}/rpc/newsroom_short_resolve`, {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+          apikey: ANON_KEY,
+          Authorization: `Bearer ${ANON_KEY}`
+        },
+        body: JSON.stringify({ p_code: code }),
+        signal: AbortSignal.timeout(RESOLVE_TIMEOUT_MS)
+      });
+      if (call.ok) {
+        answered = true;
+        const data = await call.json();
+        if (typeof data === "string") articleId = data;
+      }
+    } catch {
     }
-  } catch {
   }
   if (articleId && /^[A-Za-z0-9_-]{1,64}$/.test(articleId)) {
     res.statusCode = 302;

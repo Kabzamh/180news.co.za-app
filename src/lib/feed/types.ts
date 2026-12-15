@@ -121,6 +121,8 @@ export interface MediaRef {
   /** Seconds, for video and audio, when the file says. */
   duration?: number
   caption?: string
+  /** A newsroom attachment arrives with its own URL — no on-device copy exists. */
+  url?: string
 }
 
 export type FeedApiEntry = { ok: true; items: NewsItem[]; fetchedAt: number } | { ok: false; error: string }

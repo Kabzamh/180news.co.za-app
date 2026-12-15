@@ -15,7 +15,7 @@
  */
 import type { Ad, AdSlotId, Article } from './control'
 import { SECTION_BY_ID, isListingSection } from './feed/sources'
-import type { SectionId } from './feed/types'
+import type { MediaRef, SectionId } from './feed/types'
 
 /** Supabase project behind the newsroom (public endpoints only). */
 const PROJECT = 'javkaoplhtexqslyphqe'
@@ -119,6 +119,36 @@ function cleanLinks(media: unknown, extra: unknown): string[] {
   return out
 }
 
+/** Photos, video and audio the newsroom attaches to a story: the payload carries
+ * each one with its own URL, so the player needs no on-device copy. */
+function mapNewsroomMedia(raw: unknown): MediaRef[] {
+  if (!Array.isArray(raw)) return []
+  const out: MediaRef[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item = entry as Record<string, unknown>
+    // YouTube clips ride as embeds; the story page shows those through links.
+    if (typeof item.youtube_id === 'string' && item.youtube_id) continue
+    const url = cleanUrl(item.url)
+    if (!url) continue
+    const kind =
+      item.kind === 'audio' ? 'audio' : item.kind === 'video' ? 'video' : item.kind === 'image' ? 'photo' : null
+    if (!kind) continue
+    const name = text(item.file_name, 120) || text(item.title, 120) || 'Attachment'
+    const caption = text(item.caption, 140) || text(item.title, 140)
+    out.push({
+      id: `nm-${out.length}`,
+      kind,
+      name,
+      type: typeof item.content_type === 'string' ? item.content_type : '',
+      size: typeof item.size === 'number' && Number.isFinite(item.size) ? item.size : 0,
+      ...(caption ? { caption } : {}),
+      url,
+    })
+  }
+  return out
+}
+
 /**
  * One published newsroom story in the shape the rest of the app lists and
  * opens. The id keeps the `my-` prefix every reader-article carries, so the
@@ -142,6 +172,7 @@ export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | nu
   const createdAt = parseTime(r.created_at) ?? published ?? now
   const image = absoluteImage(r.image_url)
   const links = cleanLinks(r.media, r.links)
+  const media = mapNewsroomMedia(r.media)
   const tags = cleanTags(r.tags)
   const placement = typeof r.placement === 'string' ? r.placement : ''
 
@@ -153,6 +184,7 @@ export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | nu
     author: text(r.author_name, AUTHOR_MAX) || '180news Newsroom',
     section: section as SectionId,
     ...(image ? { image } : {}),
+    ...(media.length ? { media } : {}),
     ...(links.length ? { links } : {}),
     ...(tags.length ? { tags } : {}),
     createdAt,

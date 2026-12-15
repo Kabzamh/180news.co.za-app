@@ -38,8 +38,17 @@ export function MediaFrame({ kind, url, label, compact = false }: FrameProps) {
   return <audio src={url} controls preload="metadata" aria-label={label} className="w-full" />
 }
 
-/** The same, for a file already stored on this device. */
+/** The same, for a file already stored on this device — or one the newsroom
+ * serves itself, for attachments that never had a local copy. */
 export function StoredFrame({ media, compact = false }: { media: MediaRef; compact?: boolean }) {
+  // Newsroom attachments carry their own URL; only reader files live on-device.
+  if (media.url) {
+    return <MediaFrame kind={media.kind} url={media.url} label={media.caption || FALLBACK_LABEL[media.kind]} compact={compact} />
+  }
+  return <DeviceFrame media={media} compact={compact} />
+}
+
+function DeviceFrame({ media, compact }: { media: MediaRef; compact?: boolean }) {
   const stored = useStoredMedia(media.id)
   if (stored.state === 'loading') {
     return <div role="status" aria-label={`Loading ${NOUN[media.kind]}`} className="h-14 animate-pulse bg-line/70 motion-reduce:animate-none" />

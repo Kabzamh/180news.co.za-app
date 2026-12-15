@@ -13,5 +13,6 @@
       "destination": "/index.html"
     }
   ],
-  "installCommand": "npm install --ignore-scripts"
+  "installCommand": "npm install --ignore-scripts",
+  "buildCommand": "npm run build"
 }

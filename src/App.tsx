@@ -7,6 +7,7 @@ import { AuthProvider } from './lib/auth'
 import { ControlProvider } from './lib/control'
 import { NewsProvider } from './lib/news/store'
 import { SavedProvider } from './lib/saved'
+import { trackPageVisit } from './lib/newsroom'
 import About from './pages/About'
 import Api from './pages/Api'
 import Privacy from './pages/Privacy'
@@ -26,7 +27,7 @@ import Tag from './pages/Tag'
 
 /** New pages start at the top (or at the part linked to); Back/Forward keep the browser's restored position. */
 function ScrollManager() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, search } = useLocation()
   const type = useNavigationType()
   useEffect(() => {
     if (type === 'POP') return
@@ -35,6 +36,12 @@ function ScrollManager() {
     if (target) target.scrollIntoView()
     else window.scrollTo(0, 0)
   }, [pathname, hash, type])
+  // Every public page counts itself in the CMS's analytics; the desk's own
+  // panels (/control, /admin, /submit) are not reader traffic.
+  useEffect(() => {
+    if (pathname.startsWith('/control') || pathname.startsWith('/admin') || pathname === '/submit') return
+    trackPageVisit(pathname + search)
+  }, [pathname, search])
   return null
 }
 

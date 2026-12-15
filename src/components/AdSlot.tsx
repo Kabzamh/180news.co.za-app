@@ -1,6 +1,18 @@
+import { useEffect, useRef } from 'react'
 import { Phone } from 'lucide-react'
 import { telHref, useControl } from '../lib/control'
 import type { AdPosition, AdSlotId } from '../lib/control'
+import { trackAdClick, trackAdImpression } from '../lib/newsroom'
+
+/** The first time this instance actually shows its advert, tell the CMS's analytics. */
+function useAdImpression(ad: { id?: number; image?: string }, shown: boolean) {
+  const seen = useRef(false)
+  useEffect(() => {
+    if (!shown || seen.current) return
+    seen.current = true
+    trackAdImpression(ad.id)
+  }, [shown, ad.id])
+}
 
 /**
  * One advertising position. It carries the advert set in the Control panel,
@@ -11,6 +23,7 @@ import type { AdPosition, AdSlotId } from '../lib/control'
 export function AdSlot({ id, at, className = '' }: { id: AdSlotId; at: AdPosition; className?: string }) {
   const { ads, settings } = useControl()
   const ad = ads[id]
+  useAdImpression(ad, settings.adsOn && ad.enabled && ad.position === at && Boolean(ad.image))
   if (!settings.adsOn || !ad.enabled || ad.position !== at) return null
 
   const picture = ad.image && <img src={ad.image} alt={ad.name || 'Advertisement'} className="mx-auto block max-h-[280px] w-auto max-w-full" />
@@ -21,7 +34,7 @@ export function AdSlot({ id, at, className = '' }: { id: AdSlotId; at: AdPositio
       {picture ? (
         <div className="bg-wash">
           {ad.url ? (
-            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block">
+            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block" onClick={() => trackAdClick(ad.id)}>
               {picture}
               <span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -63,6 +76,7 @@ export function AdSlot({ id, at, className = '' }: { id: AdSlotId; at: AdPositio
 export function HeaderAd({ className = '' }: { className?: string }) {
   const { ads, settings } = useControl()
   const ad = ads.header
+  useAdImpression(ad, settings.adsOn && ad.enabled && Boolean(ad.image))
   if (!settings.adsOn || !ad.enabled) return null
 
   const picture = ad.image && <img src={ad.image} alt={ad.name || 'Advertisement'} className="block max-h-[44px] w-auto max-w-full md:max-h-[60px]" />
@@ -73,7 +87,7 @@ export function HeaderAd({ className = '' }: { className?: string }) {
         <p className="mb-1 text-[10px] font-bold uppercase leading-none tracking-[0.1em] text-muted md:text-[11px]">Advertisement</p>
         {picture ? (
           ad.url ? (
-            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block">
+            <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className="block" onClick={() => trackAdClick(ad.id)}>
               {picture}
               <span className="sr-only">(opens in a new tab)</span>
             </a>
@@ -111,6 +125,7 @@ export function HeaderAd({ className = '' }: { className?: string }) {
 export function TopBanner({ at }: { at: AdPosition }) {
   const { ads, settings } = useControl()
   const ad = ads.banner
+  useAdImpression(ad, settings.adsOn && ad.enabled && ad.position === at && Boolean(ad.image))
   if (!settings.adsOn || !ad.enabled || ad.position !== at) return null
 
   // An uploaded advert: up to 90 pixels tall and never wider than the page or larger than the image itself. With
@@ -141,7 +156,7 @@ export function TopBanner({ at }: { at: AdPosition }) {
             </span>
           </a>
         ) : ad.url ? (
-          <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className={`mx-auto block ${box ? '' : 'w-fit max-w-full'}`} style={box}>
+          <a href={ad.url} target="_blank" rel="sponsored noopener noreferrer" className={`mx-auto block ${box ? '' : 'w-fit max-w-full'}`} style={box} onClick={() => trackAdClick(ad.id)}>
             {picture}
             <span className="sr-only">(opens in a new tab)</span>
           </a>

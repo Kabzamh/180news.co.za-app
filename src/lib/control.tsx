@@ -212,6 +212,8 @@ export interface Ad {
   /** Advertiser name, read out as the description of the image. */
   name: string
   url: string
+  /** Newsroom ad row id when the advert came from the CMS Ads control, so clicks can be attributed to CPC spend. */
+  id?: number
 }
 
 export const AD_IMAGE_MAX = 900_000

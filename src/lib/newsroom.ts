@@ -192,6 +192,7 @@ export function mapNewsroomAds(raw: unknown): Partial<Record<AdSlotId, Ad>> {
     const target = adTarget(text(r.position, 24), text(r.slot, 24))
     if (!target) continue
     const ad: Ad = {
+      ...(typeof r.id === 'number' ? { id: r.id } : {}),
       enabled: true,
       position: target.position,
       image,
@@ -321,6 +322,29 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
   }
 }
 
+/** One event in the CMS's analytics (newsroom_click_stats). Failures stay invisible to readers. */
+function trackNewsroomEvent(
+  kind: 'view' | 'page' | 'ad_impression' | 'ad_click',
+  opts: { articleId?: number; path?: string; adId?: number } = {},
+): void {
+  void fetch(`${REST}/rpc/newsroom_track`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
+    body: JSON.stringify({
+      p_article_id: opts.articleId ?? null,
+      p_path:
+        opts.path ??
+        (typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'),
+      p_kind: kind,
+      p_ad_id: opts.adId ?? null,
+    }),
+    keepalive: true,
+    signal: AbortSignal.timeout ? AbortSignal.timeout(4_000) : undefined,
+  }).catch(() => {
+    /* a missed count is not worth troubling the reader */
+  })
+}
+
 /** Counted once per story per session, so the CMS's analytics sees real reads. */
 const counted = new Set<string>()
 
@@ -328,15 +352,21 @@ export function trackNewsroomView(item: string | undefined, path: string): void 
   const match = item ? /^my-cms(\d+)$/.exec(item) : null
   if (!match || counted.has(item as string)) return
   counted.add(item as string)
-  void fetch(`${REST}/rpc/newsroom_track`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
-    body: JSON.stringify({ p_article_id: Number(match[1]), p_path: path, p_kind: 'view' }),
-    keepalive: true,
-    signal: AbortSignal.timeout ? AbortSignal.timeout(4_000) : undefined,
-  }).catch(() => {
-    /* a missed count is not worth troubling the reader */
-  })
+  trackNewsroomEvent('view', { articleId: Number(match[1]), path })
+}
+
+/** A reader opening a page of the news app — the CMS's "Page visits" card. */
+export function trackPageVisit(path?: string): void {
+  trackNewsroomEvent('page', path ? { path } : {})
+}
+
+/** An advert shown or clicked — the CMS's impressions, clicks and CPC spend. */
+export function trackAdImpression(adId?: number): void {
+  trackNewsroomEvent('ad_impression', adId ? { adId } : {})
+}
+
+export function trackAdClick(adId?: number): void {
+  trackNewsroomEvent('ad_click', adId ? { adId } : {})
 }
 
 /** Outcome of a newsletter sign-up: stored, already on the list, or failed. */

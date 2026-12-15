@@ -123,6 +123,8 @@ export interface MediaRef {
   caption?: string
   /** A newsroom attachment arrives with its own URL — no on-device copy exists. */
   url?: string
+  /** Where a newsroom attachment sits relative to the body. */
+  placement?: 'top' | 'middle' | 'bottom'
 }
 
 export type FeedApiEntry = { ok: true; items: NewsItem[]; fetchedAt: number } | { ok: false; error: string }

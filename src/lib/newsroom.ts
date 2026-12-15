@@ -136,6 +136,8 @@ function mapNewsroomMedia(raw: unknown): MediaRef[] {
     if (!kind) continue
     const name = text(item.file_name, 120) || text(item.title, 120) || 'Attachment'
     const caption = text(item.caption, 140) || text(item.title, 140)
+    const placement =
+      item.placement === 'top' || item.placement === 'middle' || item.placement === 'bottom' ? item.placement : undefined
     out.push({
       id: `nm-${out.length}`,
       kind,
@@ -143,6 +145,7 @@ function mapNewsroomMedia(raw: unknown): MediaRef[] {
       type: typeof item.content_type === 'string' ? item.content_type : '',
       size: typeof item.size === 'number' && Number.isFinite(item.size) ? item.size : 0,
       ...(caption ? { caption } : {}),
+      ...(placement ? { placement } : {}),
       url,
     })
   }

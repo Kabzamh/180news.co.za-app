@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 import { AdminGate } from './components/AdminGate'
 import { BottomTabs, Footer, NewStoriesPill } from './components/Chrome'
+import { FallingSnow, FestiveRibbon } from './components/Christmas'
 import { Header } from './components/Header'
 import { AuthProvider } from './lib/auth'
 import { ControlProvider } from './lib/control'
@@ -54,6 +55,7 @@ function Shell() {
       >
         Skip to content
       </a>
+      <FestiveRibbon />
       <Header />
       <NewStoriesPill />
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
@@ -87,6 +89,7 @@ function Shell() {
       </main>
       <Footer />
       <BottomTabs />
+      <FallingSnow />
     </div>
   )
 }

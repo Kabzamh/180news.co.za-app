@@ -258,3 +258,49 @@
   font-size: 14px;
   color: var(--color-muted, #555);
 }
+
+
+/* Christmas season (see lib/festive.ts): gentle snow over the page. */
+.snow-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.snowflake {
+  position: absolute;
+  top: -14px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 0 3px rgb(3 6 137 / 0.3);
+  pointer-events: none;
+  animation-name: snow-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snow-fall {
+  0% {
+    transform: translate3d(-8px, -16px, 0);
+  }
+  25% {
+    transform: translate3d(9px, 26vh, 0);
+  }
+  50% {
+    transform: translate3d(-7px, 53vh, 0);
+  }
+  75% {
+    transform: translate3d(8px, 79vh, 0);
+  }
+  100% {
+    transform: translate3d(-5px, 112vh, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowflake {
+    display: none;
+  }
+}

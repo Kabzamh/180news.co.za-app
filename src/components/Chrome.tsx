@@ -8,6 +8,7 @@ import { useSaved } from '../lib/saved'
 import { Logo } from './Header'
 import { NewsletterSignup } from './NewsletterSignup'
 import { SocialLinks } from './SocialLinks'
+import { festiveGreeting } from '../lib/festive'
 
 /** App-style tab bar for phones. */
 export function BottomTabs() {
@@ -73,6 +74,7 @@ export function NewStoriesPill() {
 
 export function Footer() {
   const year = new Date().getFullYear()
+  const greeting = festiveGreeting()
   const { settings, sections } = useControl()
   const link = 'inline-flex min-h-9 items-center text-[15px] text-white/85 hover:text-white hover:underline'
   return (
@@ -91,6 +93,12 @@ export function Footer() {
             180news brings the latest headlines from South African and international newsrooms onto one front page. Every story links to the
             publisher that reported it.
           </p>
+          {greeting && (
+            <p className="mt-3 text-[15px] font-bold text-white">
+              <span aria-hidden="true">🎄 </span>
+              {greeting}
+            </p>
+          )}
           <p className="mt-4 text-[15px] font-bold">180news.co.za</p>
           <address className="mt-3 not-italic">
             <h2 className="sr-only">Contact the newsroom</h2>

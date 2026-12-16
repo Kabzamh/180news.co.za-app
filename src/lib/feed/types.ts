@@ -90,6 +90,9 @@ export interface NewsItem {
   link: string
   summary: string
   image?: string
+  /** Caption and credit for the hero image, when the newsroom supplied them. */
+  imageCaption?: string
+  imageCredit?: string
   author?: string
   category?: string
   /** Publication time in epoch milliseconds, or null when the feed gave none. */

@@ -58,6 +58,9 @@ export interface Article {
   section: SectionId
   /** Resized JPEG as a data URL. */
   image?: string
+  /** Caption and credit for the hero image, when the newsroom supplied them. */
+  imageCaption?: string
+  imageCredit?: string
   /** Extra photos, video and audio; the files themselves are in the media store. */
   media?: MediaRef[]
   /** YouTube and Facebook links, shown after the text. */
@@ -478,6 +481,8 @@ export function articleToItem(article: Article): NewsItem {
     link: `https://180news.co.za/story/${article.id}`,
     summary,
     ...(article.image ? { image: article.image } : {}),
+    ...(article.imageCaption ? { imageCaption: article.imageCaption } : {}),
+    ...(article.imageCredit ? { imageCredit: article.imageCredit } : {}),
     ...(article.media?.length ? { media: article.media } : {}),
     ...(article.links?.length ? { links: article.links } : {}),
     ...(article.tags?.length ? { tags: article.tags } : {}),

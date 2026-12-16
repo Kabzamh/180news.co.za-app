@@ -33,6 +33,8 @@ const EDGE_TIMEOUT_MS = 4_000
 const MAX_ARTICLES = 60
 
 const TITLE_MAX = 140
+const IMAGE_CAPTION_MAX = 200
+const IMAGE_CREDIT_MAX = 80
 const SUMMARY_MAX = 300
 const BODY_MAX = 20_000
 const AUTHOR_MAX = 60
@@ -174,6 +176,8 @@ export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | nu
 
   const createdAt = parseTime(r.created_at) ?? published ?? now
   const image = absoluteImage(r.image_url)
+  const imageCaption = text(r.image_caption, IMAGE_CAPTION_MAX)
+  const imageCredit = text(r.image_credit, IMAGE_CREDIT_MAX)
   const links = cleanLinks(r.media, r.links)
   const media = mapNewsroomMedia(r.media)
   const tags = cleanTags(r.tags)
@@ -187,6 +191,8 @@ export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | nu
     author: text(r.author_name, AUTHOR_MAX) || '180news Newsroom',
     section: section as SectionId,
     ...(image ? { image } : {}),
+    ...(imageCaption ? { imageCaption } : {}),
+    ...(imageCredit ? { imageCredit } : {}),
     ...(media.length ? { media } : {}),
     ...(links.length ? { links } : {}),
     ...(tags.length ? { tags } : {}),

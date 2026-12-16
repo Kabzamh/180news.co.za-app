@@ -599,7 +599,16 @@ function StoryView({ item, notice }: { item: NewsItem; notice?: string }) {
           {item.image && (
             <figure className="mt-6">
               <StoryImage item={item} priority className="aspect-[16/9]" />
-              <figcaption className="mt-2 text-[13px] text-muted">{item.body ? 'Picture supplied by the author' : `Image supplied by ${source}`}</figcaption>
+              <figcaption className="mt-2 text-[13px] text-muted">
+                {item.imageCaption || item.imageCredit ? (
+                  <>
+                    {item.imageCaption}
+                    {item.imageCredit ? ` · ${item.imageCredit}` : ''}
+                  </>
+                ) : (
+                  item.body ? 'Picture supplied by the author' : `Image supplied by ${source}`
+                )}
+              </figcaption>
             </figure>
           )}
 

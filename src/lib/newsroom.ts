@@ -387,10 +387,35 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
 }
 
 /** One event in the CMS's analytics (newsroom_click_stats). Failures stay invisible to readers. */
+const VISITOR_KEY = 'tg_visitor_id'
+
+/**
+ * Stable per-device anonymous id for analytics (and, once answered, the
+ * reader's demographics row). '' when storage is unavailable — events then
+ * send p_visitor_id null and land in the report's "Not shared" bucket.
+ */
+export function getVisitorId(): string {
+  if (typeof localStorage === 'undefined') return ''
+  try {
+    let id = localStorage.getItem(VISITOR_KEY)
+    if (!id) {
+      id = `v${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`
+      localStorage.setItem(VISITOR_KEY, id)
+    }
+    return id
+  } catch {
+    return ''
+  }
+}
+
 function trackNewsroomEvent(
   kind: 'view' | 'page' | 'ad_impression' | 'ad_click',
   opts: { articleId?: number; path?: string; adId?: number } = {},
 ): void {
+  // Anonymous visitor id (localStorage) ties this event to the reader's
+  // optional demographics so the CMS Audience report can break visits and
+  // article reads down by area, age group and gender.
+  const visitorId = getVisitorId()
   void fetch(`${REST}/rpc/newsroom_track`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: ANON_KEY },
@@ -401,6 +426,7 @@ function trackNewsroomEvent(
         (typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/'),
       p_kind: kind,
       p_ad_id: opts.adId ?? null,
+      p_visitor_id: visitorId || null,
     }),
     keepalive: true,
     signal: AbortSignal.timeout ? AbortSignal.timeout(4_000) : undefined,
@@ -476,6 +502,43 @@ export async function subscribeNewsletter(
     return 'error'
   } catch {
     return 'error'
+  }
+}
+
+/**
+ * Store the reader's optional demographics (area, age group, gender) against
+ * their anonymous visitor id so the CMS Audience report can break visits and
+ * article reads down by who said what. Public upsert via RLS; a repeat save
+ * merges into the existing row. Returns false when storage is unavailable.
+ */
+export async function saveVisitorDemographics(d: {
+  area: string
+  ageGroup: string
+  gender: string
+}): Promise<boolean> {
+  const visitorId = getVisitorId()
+  if (!visitorId) return false
+  try {
+    const res = await fetch(`${REST}/newsroom_visitors?on_conflict=visitor_id`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${ANON_KEY}`,
+        Prefer: 'return=minimal,resolution=merge-duplicates',
+      },
+      body: JSON.stringify({
+        visitor_id: visitorId,
+        area: d.area,
+        age_group: d.ageGroup,
+        gender: d.gender,
+      }),
+      signal: timeoutSignal(REST_TIMEOUT_MS),
+    })
+    return res.ok
+  } catch {
+    return false
   }
 }
 

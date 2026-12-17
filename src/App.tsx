@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType 
 import { AdminGate } from './components/AdminGate'
 import { BottomTabs, Footer, NewStoriesPill } from './components/Chrome'
 import { FestiveRibbon } from './components/Christmas'
+import { DemographicsPrompt } from './components/DemographicsPrompt'
 import { Header } from './components/Header'
 import { AuthProvider } from './lib/auth'
 import { ControlProvider } from './lib/control'
@@ -89,6 +90,7 @@ function Shell() {
       </main>
       <Footer />
       <BottomTabs />
+      <DemographicsPrompt />
     </div>
   )
 }

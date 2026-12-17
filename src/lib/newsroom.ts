@@ -448,7 +448,10 @@ export const NEWSROOM_API_HREF = `${REST}/rpc/newsroom_public_homepage?apikey=${
  * (RLS) and carries a unique index on email, so a repeat address comes back
  * as a 409 and is reported as `already` instead of a duplicate row.
  */
-export async function subscribeNewsletter(email: string): Promise<SubscribeResult> {
+export async function subscribeNewsletter(
+  email: string,
+  demographics?: { area?: string; ageGroup?: string; gender?: string },
+): Promise<SubscribeResult> {
   try {
     const res = await fetch(`${REST}/newsroom_subscriptions`, {
       method: 'POST',
@@ -459,7 +462,13 @@ export async function subscribeNewsletter(email: string): Promise<SubscribeResul
         Authorization: `Bearer ${ANON_KEY}`,
         Prefer: 'return=minimal',
       },
-      body: JSON.stringify({ email: email.trim().toLowerCase(), source: 'www' }),
+      body: JSON.stringify({
+        email: email.trim().toLowerCase(),
+        source: 'www',
+        ...(demographics?.area ? { area: demographics.area } : {}),
+        ...(demographics?.ageGroup ? { age_group: demographics.ageGroup } : {}),
+        ...(demographics?.gender ? { gender: demographics.gender } : {}),
+      }),
       signal: timeoutSignal(REST_TIMEOUT_MS),
     })
     if (res.ok) return 'ok'

@@ -121,6 +121,22 @@ function cleanLinks(media: unknown, extra: unknown): string[] {
   return out
 }
 
+/** A picture for a story whose only visuals are clips: the clip's own still
+ * when it carries one, otherwise the YouTube frame for the attached id. The
+ * result feeds the cards, the story page and the forwarded-link preview. */
+function mediaThumbnail(raw: unknown): string | undefined {
+  if (!Array.isArray(raw)) return undefined
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+    const item = entry as Record<string, unknown>
+    const thumb = absoluteImage(item.thumbnail)
+    if (thumb) return thumb
+    const id = typeof item.youtube_id === 'string' ? item.youtube_id : ''
+    if (id) return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+  }
+  return undefined
+}
+
 /** Photos, video and audio the newsroom attaches to a story: the payload carries
  * each one with its own URL, so the player needs no on-device copy. */
 function mapNewsroomMedia(raw: unknown): MediaRef[] {
@@ -175,7 +191,9 @@ export function mapNewsroomArticle(raw: unknown, now = Date.now()): Article | nu
   if (published !== null && published > now + 60_000) return null
 
   const createdAt = parseTime(r.created_at) ?? published ?? now
-  const image = absoluteImage(r.image_url)
+  // With no hero photo, a clip's still (or the YouTube frame) is the picture —
+  // cards, the story page and Open Graph for forwarded links all read this.
+  const image = absoluteImage(r.image_url) ?? mediaThumbnail(r.media)
   const imageCaption = text(r.image_caption, IMAGE_CAPTION_MAX)
   const imageCredit = text(r.image_credit, IMAGE_CREDIT_MAX)
   const links = cleanLinks(r.media, r.links)

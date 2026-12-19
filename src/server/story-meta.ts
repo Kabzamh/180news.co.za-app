@@ -1,5 +1,5 @@
 import shell from '../../dist/index.html'
-import { loadNewsroom } from '../lib/newsroom'
+import { loadNewsroom, loadNewsroomStory } from '../lib/newsroom'
 
 /**
  * GET /api/story-meta?id=my-cms9124
@@ -61,6 +61,16 @@ async function findStory(id: string, origin: string): Promise<StoryMeta | null> 
     }
   } catch {
     /* the newsroom is unreachable: carry on with the file that ships with the site */
+  }
+  // The payload only carries the newest stories; an older link is looked up
+  // one by one so forwarded shares of the archive keep their preview.
+  try {
+    const single = await loadNewsroomStory(id)
+    if (single) {
+      return { title: single.title, description: clampText(single.summary || single.body, 300), image: single.image ?? null }
+    }
+  } catch {
+    /* fall through to the file that ships with the site */
   }
   try {
     const res = await fetch(`${origin}/published.json`, {

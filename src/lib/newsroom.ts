@@ -404,6 +404,21 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
   }
 }
 
+/** One published story straight from the newsroom, for links to stories
+ * older than the homepage payload's newest window — the front page caps
+ * itself, so an archive link would otherwise find nothing. */
+export async function loadNewsroomStory(id: string): Promise<Article | null> {
+  const match = /^my-cms([1-9][0-9]*)$/.exec(id)
+  if (!match) return null
+  try {
+    const data = await fetchJson(`${EDGE}?resource=article&id=${match[1]}`, { cache: 'no-store' }, REST_TIMEOUT_MS)
+    if (data && typeof data === 'object' && !Array.isArray(data)) return mapNewsroomArticle(data)
+  } catch {
+    /* the newsroom is unreachable: the caller falls back to its own state */
+  }
+  return null
+}
+
 /** One event in the CMS's analytics (newsroom_click_stats). Failures stay invisible to readers. */
 const VISITOR_KEY = 'tg_visitor_id'
 

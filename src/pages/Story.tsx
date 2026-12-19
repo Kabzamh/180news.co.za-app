@@ -11,14 +11,14 @@ import { SectionHeading } from '../components/SectionHeading'
 import { StoryCard, StoryHeadline } from '../components/StoryCard'
 import { StoryImage } from '../components/StoryImage'
 import { useAuth } from '../lib/auth'
-import { articleToItem, tagPath, useControl } from '../lib/control'
+import { articleToItem, tagPath, useControl, type Article } from '../lib/control'
 import { useTitle } from '../lib/extras'
 import { LISTING_SOURCE_BY_ID, PUBLISHERS, SECTION_BY_ID, publisherName } from '../lib/feed/sources'
 import type { NewsItem } from '../lib/feed/types'
 import { fullDate, timeAgo } from '../lib/format'
 import { isCurrent, sortListings } from '../lib/listings'
 import { useNews } from '../lib/news/store'
-import { fetchArticleComments, postArticleComment, shortArticleUrl, trackNewsroomView, type ArticleComment } from '../lib/newsroom'
+import { fetchArticleComments, loadNewsroomStory, postArticleComment, shortArticleUrl, trackNewsroomView, type ArticleComment } from '../lib/newsroom'
 import { useSaved } from '../lib/saved'
 
 export default function Story() {
@@ -29,7 +29,35 @@ export default function Story() {
   const live = byId.get(id)
   // An author can open their own article before it is on the site: scheduled, hidden, or in a switched-off section.
   const own = live ? undefined : articles.find((a) => a.id === id)
-  const item = live ?? (own ? articleToItem(own) : saved.find((s) => s.id === id))
+  // Stories older than the homepage payload's window are fetched one by one,
+  // so a shared link into the archive still opens the story instead of the
+  // "moved on" page.
+  const [recovered, setRecovered] = useState<Article | null>(null)
+  const [recovering, setRecovering] = useState(false)
+  useEffect(() => {
+    setRecovered(null)
+    if (live || own || !/^my-cms[1-9][0-9]*$/.test(id)) {
+      setRecovering(false)
+      return
+    }
+    let alive = true
+    setRecovering(true)
+    void loadNewsroomStory(id).then((a) => {
+      if (!alive) return
+      setRecovered(a)
+      setRecovering(false)
+    })
+    return () => {
+      alive = false
+    }
+  }, [id, live, own])
+  const item =
+    live ??
+    (own
+      ? articleToItem(own)
+      : recovered && recovered.id === id
+        ? articleToItem(recovered)
+        : saved.find((s) => s.id === id))
   const notice = !own
     ? undefined
     : own.publishAt && own.publishAt > liveAt
@@ -37,7 +65,7 @@ export default function Story() {
       : 'Preview. This article is not shown on the site at the moment.'
 
   // A vacancy or gig from a public source arrives separately from the news feeds.
-  if (!item) return ready && listings.ready ? <Gone /> : <Loading />
+  if (!item) return ready && listings.ready && !recovering ? <Gone /> : <Loading />
   return <StoryView key={item.id} item={item} notice={notice} />
 }
 

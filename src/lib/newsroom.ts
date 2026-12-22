@@ -404,7 +404,9 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
       ...(text(contact.phone, 30) ? { phone: text(contact.phone, 30) } : {}),
       ...(text(contact.ads_phone, 30) ? { ads_phone: text(contact.ads_phone, 30) } : {}),
     },
-    crawlMessage: typeof crawl.message === 'string' && crawl.message.trim() ? crawl.message.trim() : null,
+    // Keep an explicitly empty CMS line as '' (not null) so the newsroom can
+    // clear the crawl everywhere; null means the payload carried no line.
+    crawlMessage: typeof crawl.message === 'string' ? crawl.message.trim() : null,
     crawlEnabled: typeof crawl.enabled === 'boolean' ? crawl.enabled : null,
     crawlSpeed:
       crawl.speed === 'slow' || crawl.speed === 'normal' || crawl.speed === 'fast' ? crawl.speed : null,

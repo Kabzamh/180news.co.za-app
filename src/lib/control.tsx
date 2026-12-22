@@ -873,7 +873,9 @@ export function ControlProvider({ children }: { children: ReactNode }) {
       ...(desk.contact.email ? { email: desk.contact.email } : {}),
       ...(desk.contact.phone ? { phone: desk.contact.phone } : {}),
       ...(desk.contact.ads_phone ? { adPhone: desk.contact.ads_phone } : {}),
-      ...(desk.crawlMessage ? { crawlMessage: desk.crawlMessage } : {}),
+      // The crawl line is the CMS's to set: whenever the desk carries one —
+      // even an explicitly cleared '' — it wins over this device's own line.
+      ...(desk.crawlMessage !== null ? { crawlMessage: desk.crawlMessage } : {}),
       ...(typeof desk.crawlEnabled === 'boolean' ? { crawlEnabled: desk.crawlEnabled } : {}),
       ...(desk.crawlSpeed ? { crawlSpeed: desk.crawlSpeed } : {}),
       adsOn: settings.adsOn && desk.adsEnabled,

@@ -302,8 +302,19 @@ function ShareRow({ item }: { item: NewsItem }) {
     })
   }
 
+  // The shared text carries the story's tags as hashtags so a forwarded
+  // post keeps the story's labels with it.
+  const tagLine = item.tags?.length
+    ? item.tags
+        .map((t) => '#' + t.trim().replace(/[^\p{L}\p{N}\s_-]/gu, '').replace(/\s+/g, ''))
+        .filter((t) => t.length > 1)
+        .join(' ')
+    : ''
+  const taggedTitle = tagLine ? `${item.title} ${tagLine}` : item.title
   const url = encodeURIComponent(link)
-  const text = encodeURIComponent(item.title)
+  const text = encodeURIComponent(taggedTitle.slice(0, 240))
+  const mailSubject = encodeURIComponent(item.title)
+  const mailBody = encodeURIComponent(`${item.title}\n\n${link}${tagLine ? `\n\n${tagLine}` : ''}`)
   const pill = 'inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border border-line px-4 text-sm font-bold text-ink transition-colors hover:border-navy hover:text-navy'
 
   return (
@@ -338,7 +349,7 @@ function ShareRow({ item }: { item: NewsItem }) {
           </a>
         </li>
         <li>
-          <a href={`mailto:?subject=${text}&body=${url}`} className={pill}>
+          <a href={`mailto:?subject=${mailSubject}&body=${mailBody}`} className={pill}>
             Email
           </a>
         </li>

@@ -54,6 +54,10 @@ export interface NewsroomDesk {
   contact: { email?: string; phone?: string; ads_phone?: string }
   /** The line the CMS runs at the head of the crawl. */
   crawlMessage: string | null
+  /** Whether the CMS shows the crawl at all (null when the desk doesn't say). */
+  crawlEnabled?: boolean | null
+  /** How fast the CMS runs the crawl (null when the desk doesn't say). */
+  crawlSpeed?: 'slow' | 'normal' | 'fast' | null
 }
 
 function timeoutSignal(ms: number): AbortSignal {
@@ -401,6 +405,9 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
       ...(text(contact.ads_phone, 30) ? { ads_phone: text(contact.ads_phone, 30) } : {}),
     },
     crawlMessage: typeof crawl.message === 'string' && crawl.message.trim() ? crawl.message.trim() : null,
+    crawlEnabled: typeof crawl.enabled === 'boolean' ? crawl.enabled : null,
+    crawlSpeed:
+      crawl.speed === 'slow' || crawl.speed === 'normal' || crawl.speed === 'fast' ? crawl.speed : null,
   }
 }
 

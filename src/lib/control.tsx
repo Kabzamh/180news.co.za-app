@@ -874,6 +874,8 @@ export function ControlProvider({ children }: { children: ReactNode }) {
       ...(desk.contact.phone ? { phone: desk.contact.phone } : {}),
       ...(desk.contact.ads_phone ? { adPhone: desk.contact.ads_phone } : {}),
       ...(desk.crawlMessage ? { crawlMessage: desk.crawlMessage } : {}),
+      ...(typeof desk.crawlEnabled === 'boolean' ? { crawlEnabled: desk.crawlEnabled } : {}),
+      ...(desk.crawlSpeed ? { crawlSpeed: desk.crawlSpeed } : {}),
       adsOn: settings.adsOn && desk.adsEnabled,
     }
   }, [settings, site.desk])

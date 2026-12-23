@@ -35,11 +35,22 @@ async function hmacHex(secret, message) {
   return [...new Uint8Array(signature)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 async function handler(req, res) {
-  if (req.method !== "GET" && req.method !== "HEAD") {
+  const method = req.method || "GET";
+  const isPost = method === "POST";
+  if (method !== "GET" && method !== "HEAD" && method !== "POST") {
     res.statusCode = 405;
-    res.setHeader("Allow", "GET, HEAD");
+    res.setHeader("Allow", "GET, HEAD, POST");
     res.end("Method not allowed");
     return;
+  }
+  function finish(getPage, postStatus, postText) {
+    if (isPost) {
+      res.statusCode = postStatus;
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.end(postText);
+      return;
+    }
+    getPage();
   }
   const secret = process.env.NEWSLETTER_SECRET || "";
   let id = 0;
@@ -54,13 +65,17 @@ async function handler(req, res) {
     "This link is not valid",
     "The unsubscribe link is incomplete or could not be verified. You can manage your subscription any time from the newsletter sign-up on the site."
   );
-  if (!secret || id < 1 || !TOKEN_PATTERN.test(token)) {
-    sendHtml(res, invalid);
+  if (!secret) {
+    finish(() => sendHtml(res, invalid), 500, "Unsubscribe is temporarily unavailable.");
+    return;
+  }
+  if (id < 1 || !TOKEN_PATTERN.test(token)) {
+    finish(() => sendHtml(res, invalid), 400, "Invalid link.");
     return;
   }
   const expected = await hmacHex(secret, String(id));
   if (token !== expected) {
-    sendHtml(res, invalid);
+    finish(() => sendHtml(res, invalid), 400, "Invalid link.");
     return;
   }
   try {
@@ -77,28 +92,40 @@ async function handler(req, res) {
       signal: AbortSignal.timeout(RPC_TIMEOUT_MS)
     });
     if (!call.ok && call.status !== 204) {
-      sendHtml(
-        res,
-        page(
-          "Something went wrong",
-          "We could not update your subscription just now. Please try again in a moment."
-        )
+      finish(
+        () => sendHtml(
+          res,
+          page(
+            "Something went wrong",
+            "We could not update your subscription just now. Please try again in a moment."
+          )
+        ),
+        500,
+        "Could not unsubscribe right now."
       );
       return;
     }
   } catch {
-    sendHtml(
-      res,
-      page("Something went wrong", "We could not update your subscription just now. Please try again in a moment.")
+    finish(
+      () => sendHtml(
+        res,
+        page("Something went wrong", "We could not update your subscription just now. Please try again in a moment.")
+      ),
+      500,
+      "Could not unsubscribe right now."
     );
     return;
   }
-  sendHtml(
-    res,
-    page(
-      "You're unsubscribed",
-      "You will not receive further 180news digests. You can re-subscribe any time from the newsletter sign-up on the site."
-    )
+  finish(
+    () => sendHtml(
+      res,
+      page(
+        "You're unsubscribed",
+        "You will not receive further 180news digests. You can re-subscribe any time from the newsletter sign-up on the site."
+      )
+    ),
+    200,
+    "Unsubscribed."
   );
 }
 export {

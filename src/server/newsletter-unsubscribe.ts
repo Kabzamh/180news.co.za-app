@@ -1,11 +1,12 @@
 /**
- * GET /api/newsletter-unsubscribe?id=<n>&t=<hmac>
+ * GET|HEAD|POST /api/newsletter-unsubscribe?id=<n>&t=<hmac>
  *
  * One-click unsubscribe carried by every digest link. Verifies the HMAC-SHA256
  * token the digest minted (signed with the NEWSLETTER_SECRET env var, shared
  * with the scheduled Supabase function), flips the row through the
  * anon-callable newsroom_subscription_unsubscribe RPC, and answers with a
- * friendly page.
+ * friendly page. POST is the RFC 8058 one-click form mail clients fire from
+ * the List-Unsubscribe header — it answers plain text instead of the page.
  *
  * This page has to live on our own domain: Supabase's gateway forces
  * text/plain on every *.supabase.co function response (shared parent domain),
@@ -69,11 +70,24 @@ async function hmacHex(secret: string, message: string): Promise<string> {
 }
 
 export default async function handler(req: Req, res: Res): Promise<void> {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
+  const method = req.method || 'GET'
+  const isPost = method === 'POST'
+  if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
     res.statusCode = 405
-    res.setHeader('Allow', 'GET, HEAD')
+    res.setHeader('Allow', 'GET, HEAD, POST')
     res.end('Method not allowed')
     return
+  }
+
+  /** GET/HEAD answer with the branded page; a one-click POST gets plain text. */
+  function finish(getPage: () => void, postStatus: number, postText: string): void {
+    if (isPost) {
+      res.statusCode = postStatus
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+      res.end(postText)
+      return
+    }
+    getPage()
   }
 
   const secret = process.env.NEWSLETTER_SECRET || ''
@@ -92,14 +106,18 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     'The unsubscribe link is incomplete or could not be verified. You can manage your subscription any time from the newsletter sign-up on the site.',
   )
 
-  if (!secret || id < 1 || !TOKEN_PATTERN.test(token)) {
-    sendHtml(res, invalid)
+  if (!secret) {
+    finish(() => sendHtml(res, invalid), 500, 'Unsubscribe is temporarily unavailable.')
+    return
+  }
+  if (id < 1 || !TOKEN_PATTERN.test(token)) {
+    finish(() => sendHtml(res, invalid), 400, 'Invalid link.')
     return
   }
 
   const expected = await hmacHex(secret, String(id))
   if (token !== expected) {
-    sendHtml(res, invalid)
+    finish(() => sendHtml(res, invalid), 400, 'Invalid link.')
     return
   }
 
@@ -117,28 +135,43 @@ export default async function handler(req: Req, res: Res): Promise<void> {
       signal: AbortSignal.timeout(RPC_TIMEOUT_MS),
     })
     if (!call.ok && call.status !== 204) {
-      sendHtml(
-        res,
-        page(
-          'Something went wrong',
-          'We could not update your subscription just now. Please try again in a moment.',
-        ),
+      finish(
+        () =>
+          sendHtml(
+            res,
+            page(
+              'Something went wrong',
+              'We could not update your subscription just now. Please try again in a moment.',
+            ),
+          ),
+        500,
+        'Could not unsubscribe right now.',
       )
       return
     }
   } catch {
-    sendHtml(
-      res,
-      page('Something went wrong', 'We could not update your subscription just now. Please try again in a moment.'),
+    finish(
+      () =>
+        sendHtml(
+          res,
+          page('Something went wrong', 'We could not update your subscription just now. Please try again in a moment.'),
+        ),
+      500,
+      'Could not unsubscribe right now.',
     )
     return
   }
 
-  sendHtml(
-    res,
-    page(
-      "You're unsubscribed",
-      'You will not receive further 180news digests. You can re-subscribe any time from the newsletter sign-up on the site.',
-    ),
+  finish(
+    () =>
+      sendHtml(
+        res,
+        page(
+          "You're unsubscribed",
+          'You will not receive further 180news digests. You can re-subscribe any time from the newsletter sign-up on the site.',
+        ),
+      ),
+    200,
+    'Unsubscribed.',
   )
 }

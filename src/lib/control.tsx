@@ -5,7 +5,7 @@ import type { Listing, MediaRef, NewsItem, SectionDef, SectionId } from './feed/
 import { cleanLinks } from './links'
 import { MEDIA_LIMITS, clearAllMedia, deleteMedia, isMediaId, sweepMedia } from './media'
 import { loadNewsroom } from './newsroom'
-import type { NewsroomDesk } from './newsroom'
+import type { NewsroomDesk, SocialAccount } from './newsroom'
 
 /**
  * Owner controls and reader-written articles.
@@ -500,6 +500,8 @@ export type Result = { ok: true; id: string } | { ok: false; error: string }
 
 interface ControlValue {
   settings: Settings
+  /** The CMS's social accounts for the footer; null when the newsroom didn't say. */
+  socialAccounts: SocialAccount[] | null
   /** Sections that are switched on, in display order. */
   sections: SectionDef[]
   update: (patch: Partial<Settings>) => void
@@ -899,8 +901,8 @@ export function ControlProvider({ children }: { children: ReactNode }) {
   }, [publicSettings.hiddenSections, site.desk])
 
   const value = useMemo<ControlValue>(
-    () => ({ settings: publicSettings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, ads: publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData }),
-    [publicSettings, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData],
+    () => ({ settings: publicSettings, socialAccounts: site.desk?.social ?? null, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, ads: publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData }),
+    [publicSettings, site.desk, sections, update, resetSettings, articles, shownArticles, readers, readerState, exportForReaders, adoptSiteArticles, liveAt, publishNow, renameTag, removeTag, publicAds, saveAd, saveArticle, patchArticle, removeArticle, exportData, importData],
   )
 
   return <ControlContext.Provider value={value}>{children}</ControlContext.Provider>

@@ -41,6 +41,14 @@ const AUTHOR_MAX = 60
 const TAG_MAX = 24
 const TAG_LIMIT = 5
 
+/** One of the newsroom's own social accounts, as the CMS has it. */
+export interface SocialAccount {
+  /** The platform's key, for example `whatsapp` or `x`. */
+  platform: string
+  /** The account's https:// link. */
+  url: string
+}
+
 /** Everything the app takes from the newsroom in one read. */
 export interface NewsroomDesk {
   /** Published stories, newest first, in the app's own article shape. */
@@ -52,6 +60,8 @@ export interface NewsroomDesk {
   /** The CMS's master switch for every advert. */
   adsEnabled: boolean
   contact: { email?: string; phone?: string; ads_phone?: string }
+  /** The footer's social accounts; null when the payload carried none. */
+  social: SocialAccount[] | null
   /** The line the CMS runs at the head of the crawl. */
   crawlMessage: string | null
   /** Whether the CMS shows the crawl at all (null when the desk doesn't say). */
@@ -394,11 +404,27 @@ export async function loadNewsroom(): Promise<NewsroomDesk | null> {
       : {}
   const crawl = payload.crawl && typeof payload.crawl === 'object' && !Array.isArray(payload.crawl) ? (payload.crawl as Record<string, unknown>) : {}
 
+  // The CMS's social accounts: an absent or malformed list stays null so the
+  // footer keeps its own defaults; a list the newsroom emptied stays empty.
+  const socialRaw = payload.social && typeof payload.social === 'object' && !Array.isArray(payload.social) ? (payload.social as Record<string, unknown>) : null
+  const socialList = socialRaw && Array.isArray(socialRaw.accounts) ? socialRaw.accounts : null
+  const social: SocialAccount[] | null = Array.isArray(socialList)
+    ? socialList.flatMap((entry) => {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return []
+        const e = entry as Record<string, unknown>
+        const platform = typeof e.platform === 'string' ? e.platform.trim() : ''
+        const url = typeof e.url === 'string' ? e.url.trim() : ''
+        if (!platform || e.enabled === false || !/^https:\/\/\S+$/.test(url)) return []
+        return [{ platform, url }]
+      })
+    : null
+
   return {
     articles: collectArticles(payload),
     layout,
     ads: mapNewsroomAds(payload.ads),
     adsEnabled,
+    social,
     contact: {
       ...(text(contact.email, 120) ? { email: text(contact.email, 120) } : {}),
       ...(text(contact.phone, 30) ? { phone: text(contact.phone, 30) } : {}),

@@ -20,9 +20,9 @@ import type { MediaRef, SectionId } from './feed/types'
 /** Supabase project behind the newsroom (public endpoints only). */
 const PROJECT = 'javkaoplhtexqslyphqe'
 const EDGE = `https://${PROJECT}.supabase.co/functions/v1/newsroom-public`
-const REST = `https://${PROJECT}.supabase.co/rest/v1`
+export const REST = `https://${PROJECT}.supabase.co/rest/v1`
 /** The legacy anon key: a public credential by design, safe in browser code. */
-const ANON_KEY =
+export const ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imphdmthb3BsaHRleHFzbHlwaHFlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTAxNTYwNTIsImV4cCI6MjEwNTczMjA1Mn0.hQohGkYy6f6UcYd8oNuaU29iRfxljrF0zDG5xqJSXEM'
 /** Where the CMS serves its own images from; some stories store root-relative paths. */
 const CMS_ORIGIN = 'https://cms.180news.co.za'

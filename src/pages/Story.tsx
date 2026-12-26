@@ -22,7 +22,12 @@ import { fetchArticleComments, loadNewsroomStory, postArticleComment, shortArtic
 import { useSaved } from '../lib/saved'
 
 export default function Story() {
-  const { id = '' } = useParams()
+  const { id: rawId = '' } = useParams()
+  // Push notifications, short links and shared links point at the numeric
+  // story row (/story/9288), while inside the app a newsroom story is
+  // my-cms9288. Accept both spellings so a notification tap or shared link
+  // opens the story instead of the "moved on" page.
+  const id = /^[1-9][0-9]*$/.test(rawId) ? `my-cms${rawId}` : rawId
   const { byId, ready, listings } = useNews()
   const { saved } = useSaved()
   const { articles, liveAt } = useControl()

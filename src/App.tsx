@@ -14,6 +14,7 @@ import { trackPageVisit } from './lib/newsroom'
 import About from './pages/About'
 import Api from './pages/Api'
 import Privacy from './pages/Privacy'
+import Subscribe from './pages/Subscribe'
 import Terms from './pages/Terms'
 import Admin from './pages/Admin'
 import { AdminAds, AdminScheduled, AdminTags, AdminTeam } from './pages/AdminTools'
@@ -73,6 +74,7 @@ function Shell() {
           <Route path="/api" element={<Api />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
+          <Route path="/subscribe" element={<Subscribe />} />
           <Route path="/submit" element={<AdminGate area="write"><Submit /></AdminGate>} />
           <Route path="/control" element={<AdminGate><Control /></AdminGate>} />
           <Route path="/admin" element={<AdminGate area="account"><Admin /></AdminGate>} />
